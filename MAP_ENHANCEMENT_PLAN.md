@@ -4,7 +4,7 @@ Reference for all venue map, navigation, review, chat and analytics work. Read i
 
 | | |
 |---|---|
-| **Current phase** | Phase 2 complete. Next: Phase 3 (structured geometry) |
+| **Current phase** | Phase 5 complete except a speed check on a real phone. Next: Phase 6 (verified visits and reviews) |
 | **Decisions** | D1-D6 approved as recommended on 2026-12-23 |
 | **Last updated** | 2026-12-23 |
 
@@ -354,7 +354,7 @@ Rating totals change by atomic increments based on the review's previous value. 
 | Method and path | Access | Purpose |
 |---|---|---|
 | `GET /api/events/:eventId/map` | Public | Active version: geometry, grid and stall summaries. Uses an ETag. 404 means "use the old map". |
-| `GET /api/events/:eventId/map/draft` | Manager | Load the draft; the first call creates one, importing old stalls |
+| `GET /api/events/:eventId/map/draft` | Manager | Load the draft; the first call creates one |
 | `PUT /api/events/:eventId/map/draft` | Manager | Save with `revision`; 409 if someone else saved first |
 | `POST /api/events/:eventId/map/image` | Manager | Upload or replace the floor plan (PNG, JPG, SVG; 10 MB) |
 | `POST /api/events/:eventId/map/validate` | Manager | Errors, warnings and a grid preview |
@@ -495,7 +495,7 @@ Feature = {
 
 ### 8.4 Importing old maps
 
-On first edit, each old stall becomes a 60x60-unit place on a 1000x1000 draft at `x * 10, y * 10`, keeping its ID. The organizer adds corridors and entrances before publishing. Nothing changes for visitors until then.
+The editor offers to add live stalls that are not in the draft yet. Each becomes a place of about 60x60 units at the same relative position, moved to the nearest free spot if it would overlap, and keeps its stall ID. The organizer adds corridors and entrances before publishing. Nothing changes for visitors until then.
 
 ---
 
@@ -507,7 +507,7 @@ On first edit, each old stall becomes a 60x60-unit place on a 1000x1000 draft at
 2. Mark cells whose centre is inside a corridor as walkable.
 3. Mark cells that **touch** any wall, obstacle, restricted area or solid place as blocked. Testing for touch rather than centre stops thin walls from leaking.
 4. Block walkable cells closer to an obstacle than the clearance distance.
-5. Connect each entrance: move outward from the door to the first walkable cell. The search is limited to the clearance plus two cells and cannot cross another obstacle.
+5. Connect each entrance: move outward from the door to the first walkable cell. The search is limited to the clearance plus three cells and cannot cross another obstacle.
 
 Cell codes: `0` outside, `1` walkable, `2` wall or obstacle, `3` restricted, `4` place, `5` clearance, `6` entry or exit. Only `1` and `6` can be walked on.
 
@@ -550,7 +550,8 @@ Shapes that only share an edge do not count as overlapping. Every message includ
 
 | Module | Job |
 |---|---|
-| `server/services/map/geometry.js` | Shapes to polygons, intersection, overlap |
+| `server/services/map/draftGeometry.js` | Check and clean shapes sent by the editor (Phase 3) |
+| `server/services/map/geometry.js` | Shapes to polygons, intersection, overlap (Phase 4) |
 | `server/services/map/navGrid.js` | Build the grid, connect entrances, check reachability |
 | `server/services/map/validateMap.js` | All rules in 9.4 |
 | `client/src/features/map/nav/` | `gridCodec.js`, `astar.js`, `route.js`, `instructions.js` |
@@ -662,31 +663,33 @@ Phase 2 -> 3 -> 4 -> 5 -------------------------> 10
 **Files:** `server/{index.js, middleware/*, models/event.js, controllers/{event,stall}*, routes/*, config/db.js}`; new `server/{models/venueMapDraft.js, services/storage/, routes/mapRoutes.js, controllers/mapController.js}`; `client/src/pages/{AdminMapeditor.js, AdminEditEvent.jsx, OrganizerEditEvent.jsx}`, `client/src/components/VenueMap.jsx`; new `client/src/features/map/`
 
 ### Phase 3: Structured geometry
-- [ ] Draw, select, move, resize, rotate and delete; rectangles, polygons and lines
-- [ ] Places, walls, obstacles, corridors, restricted areas, entrances
-- [ ] Undo and redo; autosave with conflict handling
-- [ ] Overlap prevention, snapping, distance calibration
-- [ ] `VenueSvg` renderer and preview
-- [ ] Import of old stalls
+- [x] Draw, select, move, resize, rotate and delete; rectangles, polygons and lines
+- [x] Places, walls, obstacles, corridors, restricted areas, entrances
+- [x] Undo and redo; autosave with conflict handling
+- [x] Overlap prevention, snapping, distance calibration
+- [x] `VenueSvg` renderer and preview
+- [x] Import of old stalls
 
-**Files:** `client/src/features/map/{editor/, render/, mapCoords.js}`; `server/services/map/geometry.js`; `server/models/stall.js`
+**Files:** `client/src/features/map/{editor/, render/, mapCoords.js}`; `server/services/map/draftGeometry.js`
 
 ### Phase 4: Grid, validation, publishing, A*
-- [ ] Grid builder and entrance connection
-- [ ] Validation with clickable errors
-- [ ] `VenueMapVersion`, publish, history, restore
-- [ ] A*, route and instruction modules
-- [ ] Grid preview in the editor
+- [x] Grid builder and entrance connection
+- [x] Validation with clickable errors
+- [x] `VenueMapVersion`, publish, history, restore
+- [x] A*, route and instruction modules
+- [x] Grid preview in the editor
 
 **Files:** `server/services/map/{navGrid,validateMap,publish}.js`, `server/models/venueMapVersion.js`; `client/src/features/map/nav/`
 
 ### Phase 5: Visitor map and navigation
-- [ ] Published map in Leaflet; old map view when none is published
-- [ ] Search, start and destination selection
-- [ ] Route with arrows, distance, time and instructions
-- [ ] Clear message when no route exists; loading, empty and error states
-- [ ] Stall details panel, replacing the popup
-- [ ] Usable on phones; route time measured on a real phone
+- [x] Published map in Leaflet; old map view when none is published
+- [x] From then on, publishing archives stalls missing from the map, and the old add and delete stall routes are refused for published events
+- [x] Search, start and destination selection
+- [x] Route with arrows, distance, time and instructions
+- [x] Clear message when no route exists; loading, empty and error states
+- [x] Stall details panel, replacing the popup
+- [x] Usable at phone width
+- [ ] Route time measured on a real phone
 
 **Files:** `client/src/components/VenueMap.jsx` (becomes a switch between old and new), new `client/src/features/map/visitor/`, `client/src/pages/{EventMap,Eventdetails}.jsx`
 
@@ -806,3 +809,68 @@ Phase 2 -> 3 -> 4 -> 5 -------------------------> 10
 - `User.passwordChangedAt` makes older login tokens invalid after a reset.
 - `client/sync-env.js` copies only `REACT_APP_*` values (S12).
 - Covered by `server/test/secrets.test.js`.
+
+### Phase 3 - 2026-12-23
+
+**Done**
+
+- Editor: places, corridors, walls, obstacles and restricted areas, drawn as rectangles, free shapes or lines. Select, move, resize, rotate, duplicate, delete, edit corners, entrance side and position, keyboard control, snapping, undo and redo, distance scale, preview.
+- New overlaps between places are refused. Overlaps that came from an older map are listed under "To fix" instead, so they can be corrected gradually.
+- Autosave one second after a change, one request at a time. If someone else saved first, the user chooses which version to keep.
+- `VenueSvg` draws both the editor and the preview. The visitor map will use it in Phase 5.
+- Server: every shape is checked and only known fields are stored. A place can link only to a stall of the same event, and each stall only once.
+
+**Changed from the original plan**
+
+- Old stalls are added with a button, not automatically. It is visible, can be undone, and also picks up stalls added to the live map later.
+- The server's own overlap check moves to Phase 4, where publishing needs it. Until then the server accepts overlapping drafts.
+
+**Checked**
+
+- Server: 35 tests pass. Client: 45 tests pass. The build has only the 3 older lint warnings.
+- Overlap detection compared with area sampling on 300 random pairs of rotated rectangles.
+- Real browser with real mouse and keyboard input: the whole editor, saving, reloading, a conflict, tab switching and phone width.
+
+**Not checked:** drawing with fingers on a real phone, and very large maps (hundreds of shapes) in the browser.
+
+### Phase 4 - 2026-12-23
+
+**Done**
+
+- Server: overlap rules, navigation grid, map checks, publishing, version history, restore, and the public `GET /map` with an ETag. Publishing gives every new place a stall record; repeating it never creates duplicates.
+- Client: A* (four- and eight-way), door-to-door routes, distance, time and directions. The editor can check, publish, restore, show the walkable area and try routes.
+- Route settings per map: grid detail, distance from walls, diagonal walking. They are saved in `geometry.nav`.
+
+**Also done, outside the phase**
+
+- Admin dashboard redesigned, with the site header and footer. It lists past events too.
+- Header links follow the signed-in role. A login change in one tab now updates the others.
+- Organizer edit and map pages open only for the event's own organizer or an admin. The server already enforced this.
+- Edit forms gained duration and entry type.
+
+**Changed from the original plan**
+
+- The visitor map still shows the old stalls, so publishing does not archive or move them yet. That switches on in Phase 5, together with the new visitor map.
+- An obstacle inside a corridor is not a warning, because pillars are normal. A corridor that is cut off, or covered by a place, is.
+
+**Checked**
+
+- Server: 48 tests. The editor and server gave the same overlap answer for 2,000 random pairs. A map with 400 stalls on a 400x400 grid was checked in about 0.6 seconds.
+- Client: 58 tests. A* matched an independent shortest-path calculation on 600 random grids.
+- Real browser: check, route, publish, preview, both dashboards and phone width.
+
+**Not checked:** route speed on a real phone.
+
+### Phase 5 - 2026-12-23
+
+**Done**
+
+- `VenueMap` loads the published map and shows it on the event page, the full-screen map and the organizer's "Live map" tab. Events without one still use `LegacyVenueMap`.
+- Visitors can search places, tap them on the map, see details and comments, choose a start and destination, and follow a route with arrows, distance, time and directions.
+- Publishing now controls the public stall list: stalls missing from the map are archived, and return with the same ID if restored. The old add and delete stall routes answer 409 for published events.
+
+**Checked:** 49 server tests and 64 client tests; a real browser at desktop and phone width.
+
+**Not checked:** a real phone.
+
+**Note:** comments still use the old, unverified visit route. Phase 6 replaces it.

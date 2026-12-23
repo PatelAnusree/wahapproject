@@ -2,6 +2,7 @@ const Event = require("../models/event");
 const Stall = require("../models/stall");
 const Visit = require("../models/Visit");
 const VenueMapDraft = require("../models/venueMapDraft");
+const VenueMapVersion = require("../models/venueMapVersion");
 const HttpError = require("../services/httpError");
 const storage = require("../services/storage");
 const { PHOTO_TYPES, LAYOUT_TYPES, inspectImage } = require("../services/imageFile");
@@ -125,6 +126,9 @@ exports.getEvents = async (req, res) => {
       .populate("createdBy", isAdmin ? "name email" : "name")
       .sort({ createdAt: -1 });
 
+    // The admin dashboard lists past events too
+    if (req.query.all === "true") return res.json(events);
+
     // Filter expired events
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -227,6 +231,7 @@ exports.deleteEvent = async (req, res) => {
     Stall.deleteMany({ eventId: String(event._id) }),
     Visit.deleteMany({ eventId: event._id }),
     VenueMapDraft.deleteOne({ eventId: event._id }),
+    VenueMapVersion.deleteMany({ eventId: event._id }),
   ]);
   await event.deleteOne();
   await storage.removeAll(imageKeys);

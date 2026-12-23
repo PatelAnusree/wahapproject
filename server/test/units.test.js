@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { toMapSize } = require("../services/map/mapSize");
 const { LAYOUT_TYPES, detectMime, inspectImage, readDimensions } = require("../services/imageFile");
+const { cleanFeatures, cleanMetersPerUnit } = require("../services/map/draftGeometry");
 const { svg } = require("./helpers");
 
 const png = (width, height) => {
@@ -63,4 +64,39 @@ test("dimensions follow EXIF rotation", () => {
   assert.deepEqual(readDimensions(jpeg(640, 480, 1)), { width: 640, height: 480 });
   assert.deepEqual(readDimensions(jpeg(640, 480, 6)), { width: 480, height: 640 });
   assert.throws(() => readDimensions(Buffer.from("not an image at all")), { code: "UNREADABLE_IMAGE" });
+});
+
+test("invalid map shapes are refused", () => {
+  const rect = { type: "rect", x: 1, y: 1, w: 10, h: 10, rotation: 0 };
+  const place = { id: "a", kind: "place", placeType: "stall", label: "A", shape: rect };
+  const polygon = (points) => ({ type: "polygon", points });
+  assert.equal(cleanFeatures([place]).length, 1);
+  assert.equal(cleanFeatures([{ ...place, placeType: "entry", entrance: { edge: 0, offset: 0 } }])[0].entrance, null);
+
+  for (const bad of [
+    null,
+    { ...place, id: "a b" },
+    { ...place, kind: "toString" },
+    { ...place, placeType: "zzz" },
+    { ...place, label: 5 },
+    { ...place, label: "x".repeat(81) },
+    { ...place, shape: { ...rect, x: NaN } },
+    { ...place, shape: { ...rect, x: "1" } },
+    { ...place, shape: { ...rect, x: 1e9 } },
+    { ...place, shape: { ...rect, w: 0 } },
+    { ...place, shape: polygon([[0, 0], [1, 1]]) },
+    { ...place, shape: polygon([[0, 0], [1, 1], [1]]) },
+    { ...place, shape: polygon(Array(201).fill([0, 0])) },
+    { ...place, entrance: { edge: 4, offset: 0.5 } },
+    { ...place, entrance: { edge: 0.5, offset: 0.5 } },
+    { ...place, entrance: { edge: 0, offset: 2 } },
+    { id: "a", kind: "wall", shape: rect },
+    { id: "a", kind: "wall", shape: { type: "polyline", points: [[0, 0], [1, 1]] } },
+  ]) {
+    assert.throws(() => cleanFeatures([bad]), { code: "INVALID_FEATURE" }, JSON.stringify(bad));
+  }
+  assert.throws(() => cleanFeatures([place, place]), { code: "INVALID_FEATURE" });
+  assert.throws(() => cleanFeatures("x"), { code: "INVALID_FEATURES" });
+  assert.throws(() => cleanFeatures(Array(2001).fill(place)), { code: "INVALID_FEATURES" });
+  for (const bad of [0, -1, "1", Infinity]) assert.throws(() => cleanMetersPerUnit(bad), { code: "INVALID_SCALE" });
 });

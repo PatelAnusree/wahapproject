@@ -37,6 +37,7 @@ const getMailer = () => {
     port: Number(SMTP_PORT || 587),
     secure: String(SMTP_PORT || 587) === "465",
     auth: { user: SMTP_USER, pass: SMTP_PASS },
+    connectionTimeout: 10000, // a blocked port should fail quickly, not hang the sign-up form
   });
 };
 
@@ -45,6 +46,8 @@ const sendOtpEmail = async (email, name, otp) => {
   const fromAddress = process.env.SMTP_FROM || process.env.SMTP_USER || "WAHAP <no-reply@wahap.local>";
 
   if (!transporter) {
+    // Codes must not end up in a public server's logs.
+    if (process.env.RENDER) throw new Error("Email is not configured (SMTP_HOST, SMTP_USER, SMTP_PASS).");
     console.log(`[DEV] OTP for ${email}: ${otp}`);
     return { delivery: "console" };
   }

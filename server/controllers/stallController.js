@@ -13,8 +13,12 @@ const readPercent = (value, axis) => {
   return number;
 };
 
+const managedByMap = () =>
+  new HttpError(409, "MAP_PUBLISHED", "This event uses a published map. Change its places in the floor plan, then publish again.");
+
 // ✅ add marker — requireEventManager has already checked the event
 exports.addStall = async (req, res) => {
+  if (req.event.activeMapVersionId) throw managedByMap();
   const { name, type, x, y } = req.body;
 
   const cleanName = typeof name === "string" ? name.trim() : "";
@@ -39,7 +43,7 @@ exports.addStall = async (req, res) => {
 // ✅ get markers of event
 exports.getStalls = async (req, res) => {
   const event = await findVisibleEvent(req.params.eventId, req.user);
-  res.json(await Stall.find({ eventId: String(event._id) }));
+  res.json(await Stall.find({ eventId: String(event._id), archivedAt: null }));
 };
 
 // ✅ delete stall
@@ -48,7 +52,8 @@ exports.deleteStall = async (req, res) => {
   const stall = /^[a-f\d]{24}$/i.test(stallId) ? await Stall.findById(stallId) : null;
   if (!stall) return res.status(404).json({ success: false, error: "Stall not found", message: "Stall not found." });
 
-  await findManagedEvent(stall.eventId, req.user);
+  const event = await findManagedEvent(stall.eventId, req.user);
+  if (event.activeMapVersionId) throw managedByMap();
   await stall.deleteOne();
 
   return res.json({ success: true, message: "Stall deleted successfully", stall });

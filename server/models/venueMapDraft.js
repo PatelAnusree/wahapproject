@@ -23,6 +23,11 @@ const venueMapDraftSchema = new mongoose.Schema(
       width: { type: Number, default: 1000 },
       height: { type: Number, default: 1000 },
       metersPerUnit: { type: Number, default: null },
+      nav: {
+        cellSize: { type: Number, default: 5 },
+        clearance: { type: Number, default: 4 },
+        movement: { type: Number, default: 4 },
+      },
       features: { type: [mongoose.Schema.Types.Mixed], default: [] },
     },
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },

@@ -1,16 +1,55 @@
+# Two services from one repository. Secret values are never written here:
+# "sync: false" means the value is entered in the Render Dashboard.
 services:
   - type: web
     name: wahap-server
-    env: node
+    runtime: node
     plan: free
-    buildCommand: npm install
+    rootDir: server
+    buildCommand: npm ci
     startCommand: node index.js
+    healthCheckPath: /healthz
     envVars:
-      - key: MONGODB_URI
-        sync: false # set the value in the Render dashboard, never here
-      - key: JWT_SECRET
-        sync: false # required: at least 32 random characters, set in the Render dashboard
+      - key: NODE_VERSION # the version this project is tested with; same as .node-version
+        value: 24.11.1
       - key: NODE_ENV
         value: production
-      - key: PORT
-        value: 5000
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET # at least 32 random characters
+        sync: false
+      - key: FRONTEND_URL # the static site's address, e.g. https://wahap-client.onrender.com
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT # the free plan blocks 25, 465 and 587; use 2525
+        value: "2525"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM # a sender address verified with the email provider
+        sync: false
+
+  - type: web
+    name: wahap-client
+    runtime: static
+    rootDir: client
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./build
+    envVars:
+      - key: NODE_VERSION
+        value: 24.11.1
+      - key: REACT_APP_API_URL # public: the backend's address
+        sync: false
+    routes:
+      # Lets React Router handle direct links and page refreshes.
+      - type: rewrite
+        source: /*
+        destination: /index.html

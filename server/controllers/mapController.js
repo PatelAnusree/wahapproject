@@ -1,8 +1,13 @@
 const Event = require("../models/event");
+const Stall = require("../models/stall");
 const VenueMapDraft = require("../models/venueMapDraft");
+const VenueMapVersion = require("../models/venueMapVersion");
+const { findVisibleEvent } = require("../services/eventAccess");
+const { checkDraft, publishDraft } = require("../services/map/publishMap");
 const HttpError = require("../services/httpError");
 const storage = require("../services/storage");
 const { LAYOUT_TYPES, detectMime, inspectImage, readDimensions } = require("../services/imageFile");
+const { cleanFeatures, cleanMetersPerUnit, cleanNav } = require("../services/map/draftGeometry");
 const { toMapSize } = require("../services/map/mapSize");
 const { isHttpUrl } = require("../services/validate");
 
@@ -43,26 +48,31 @@ exports.getDraft = async (req, res) => {
 };
 
 // PUT /api/events/:eventId/map/draft
-// Phase 2 saves map proportions only. Drawing shapes arrives in Phase 3.
 exports.saveDraft = async (req, res) => {
   const { revision, geometry } = req.body || {};
   if (!Number.isInteger(revision) || !geometry || typeof geometry !== "object") {
     throw new HttpError(400, "INVALID_DRAFT", "Revision and geometry are required.");
   }
-  if (geometry.features !== undefined && !(Array.isArray(geometry.features) && geometry.features.length === 0)) {
-    throw new HttpError(422, "FEATURES_UNSUPPORTED", "Saving map shapes is not supported yet.");
-  }
 
-  const size = toMapSize(geometry.width, geometry.height);
+  const stalls = await Stall.find({ eventId: String(req.event._id) }).select("_id").lean();
+  const features = cleanFeatures(geometry.features, stalls.map(({ _id }) => _id));
+  const metersPerUnit = cleanMetersPerUnit(geometry.metersPerUnit);
+
+  // With a floor plan, the map's proportions come from the image and cannot be set here.
   const current = await findOrCreateDraft(req.event, req.user._id);
-  if (current.source) {
-    throw new HttpError(409, "SIZE_FROM_IMAGE", "This map takes its proportions from the floor plan image.");
-  }
+  const { width, height } = current.source ? current.geometry : toMapSize(geometry.width, geometry.height);
 
   const draft = await VenueMapDraft.findOneAndUpdate(
-    { eventId: req.event._id, revision, source: null },
+    { eventId: req.event._id, revision, "source.url": current.source?.url ?? null },
     {
-      $set: { "geometry.width": size.width, "geometry.height": size.height, updatedBy: req.user._id },
+      $set: {
+        "geometry.width": width,
+        "geometry.height": height,
+        "geometry.metersPerUnit": metersPerUnit,
+        "geometry.nav": cleanNav(geometry.nav),
+        "geometry.features": features,
+        updatedBy: req.user._id,
+      },
       $inc: { revision: 1 },
     },
     { returnDocument: "after" }
@@ -117,4 +127,73 @@ exports.setImage = async (req, res) => {
     if (storageKey) await storage.removeAll([storageKey]);
     throw error;
   }
+};
+
+const publicNav = ({ cells, ...nav }) => ({ ...nav, cells: Buffer.from(cells.buffer || cells).toString("base64") });
+
+// GET /api/events/:eventId/map
+exports.getPublishedMap = async (req, res) => {
+  const event = await findVisibleEvent(req.params.eventId, req.user);
+  const version =
+    event.activeMapVersionId && (await VenueMapVersion.findById(event.activeMapVersionId).select("version").lean());
+  if (!version) throw new HttpError(404, "MAP_NOT_PUBLISHED", "This event has no published map yet.");
+
+  // A version never changes, so its id is enough to know whether the browser's copy is current.
+  res.set({ ETag: `"map-${version._id}"`, "Cache-Control": "private, no-cache" });
+  if (req.fresh) return res.status(304).end();
+
+  const map = await VenueMapVersion.findById(version._id).select("version geometry nav publishedAt").lean();
+  return res.json({
+    success: true,
+    map: { version: map.version, publishedAt: map.publishedAt, geometry: map.geometry, nav: publicNav(map.nav) },
+  });
+};
+
+// POST /api/events/:eventId/map/validate
+exports.validateDraft = async (req, res) => {
+  const { errors, warnings, grid } = await checkDraft(await findOrCreateDraft(req.event, req.user._id));
+  res.json({ success: true, errors, warnings, nav: publicNav({ ...grid, cells: Buffer.from(grid.cells) }) });
+};
+
+// POST /api/events/:eventId/map/publish
+exports.publish = async (req, res) => {
+  const draft = await findOrCreateDraft(req.event, req.user._id);
+  const { version, draft: saved, errors, warnings } = await publishDraft(draft, req.body?.revision, req.user._id);
+  if (errors.length) {
+    return res.status(422).json({
+      success: false, code: "MAP_INVALID", message: "Fix the problems on this map before publishing.", errors, warnings,
+    });
+  }
+  return res.status(201).json({ success: true, version: version.version, warnings, draft: saved });
+};
+
+// GET /api/events/:eventId/map/versions
+exports.listVersions = async (req, res) => {
+  const versions = await VenueMapVersion.find({ eventId: req.event._id })
+    .select("version publishedAt publishedBy")
+    .populate("publishedBy", "name")
+    .sort({ version: -1 })
+    .limit(50)
+    .lean();
+  const active = String(req.event.activeMapVersionId || "");
+  res.json({
+    success: true,
+    versions: versions.map(({ _id, version, publishedAt, publishedBy }) => ({
+      version, publishedAt, publishedBy: publishedBy?.name || "Unknown", active: String(_id) === active,
+    })),
+  });
+};
+
+// POST /api/events/:eventId/map/versions/:version/restore - copies it into the draft; visitors see no change
+exports.restoreVersion = async (req, res) => {
+  const number = Number(req.params.version);
+  const old = Number.isInteger(number) && (await VenueMapVersion.findOne({ eventId: req.event._id, version: number }).lean());
+  if (!old) throw new HttpError(404, "VERSION_NOT_FOUND", "That version does not exist.");
+  await findOrCreateDraft(req.event, req.user._id);
+  const draft = await VenueMapDraft.findOneAndUpdate(
+    { eventId: req.event._id },
+    { $set: { source: old.source, geometry: old.geometry, updatedBy: req.user._id }, $inc: { revision: 1 } },
+    { returnDocument: "after" }
+  );
+  res.json({ success: true, draft });
 };

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
 import API_URL from "../config";
-import { authHeaders } from "../context/AuthContext";
 import {
   addHeroBanner,
   DEFAULT_HERO_BANNERS,

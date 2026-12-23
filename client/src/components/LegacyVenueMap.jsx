@@ -188,7 +188,6 @@ const LegacyVenueMap = ({ eventId, fullView = false }) => {
     const startX = routeStart.x, startY = routeStart.y;
     const endX = routeEnd.x, endY = routeEnd.y;
     const midX = near((startX + endX) / 2);
-    const midY = near((startY + endY) / 2);
     
     // Get all stalls that are roughly along the path
     const stallsOnPath = stalls.filter(s => {

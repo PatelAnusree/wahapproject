@@ -78,7 +78,7 @@ function Home() {
   const [heroBanners, setHeroBanners] = useState(DEFAULT_HERO_BANNERS);
   const rowRefs = useRef({});
   const [heroIndex, setHeroIndex] = useState(0);
-  const fetchEvents = async () => {
+  const fetchEvents = useCallback(async () => {
     try {
       const activeCity = searchParams.get("city") || localStorage.getItem(CITY_STORAGE_KEY) || "";
       const queryParams = new URLSearchParams();
@@ -93,7 +93,7 @@ function Home() {
     } catch (err) {
       console.error("Failed to fetch events:", err);
     }
-  };
+  }, [searchParams]);
 
   useEffect(() => {
     fetchEvents();
@@ -104,7 +104,7 @@ function Home() {
 
     window.addEventListener("wahap_data_changed", handleDataChanged);
     return () => window.removeEventListener("wahap_data_changed", handleDataChanged);
-  }, [searchParams]);
+  }, [fetchEvents]);
 
   useEffect(() => {
     const loadBanners = async () => {

@@ -107,6 +107,10 @@ CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
 ```
 
+### Deploying
+
+See [DEPLOYMENT.md](DEPLOYMENT.md).
+
 ### Running the tests
 
 Server tests need MongoDB running on your own computer. They create a temporary database, delete it afterwards, and refuse to use a remote one.

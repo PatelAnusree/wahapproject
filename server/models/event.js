@@ -31,6 +31,9 @@ const eventSchema = new mongoose.Schema(
 
     // Files this event stored, removed with it. Set by the server only.
     imageKeys: { type: [String], select: false },
+
+    // The published venue map. Empty until the organizer publishes one.
+    activeMapVersionId: { type: mongoose.Schema.Types.ObjectId, ref: "VenueMapVersion" },
   },
   { timestamps: true }
 );
