@@ -1,13 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fitView, panBy, toViewBox, zoomAt } from "./viewport";
+import { fitView, panBy, resizeView, toViewBox, zoomAt } from "./viewport";
 
 const BUTTON_ZOOM = 1.4;
 const KEY_PAN = 60;
+const DRAG_THRESHOLD = 4; // pixels
 
-/** Zoomable, pannable drawing surface in map units. The floor plan is a tracing layer. */
-function MapCanvas({ width, height, imageUrl, imageOpacity, onImageError }) {
+/**
+ * Zoomable, pannable drawing surface in map units. The floor plan is a tracing layer.
+ *
+ * `children` is called with the current scale and draws inside the map.
+ * `tools` receives pointer events in map units:
+ *   onDown(point, target) - return true to take over the drag; otherwise it pans the map
+ *   onMove(point, moved), onUp(point, moved), onCancel() - only for drags it took over
+ *   onTap(point, target, scale) - a press without movement that was not taken over
+ *   onHover(point) - pointer moving without a button pressed
+ *   onKey(event) - return true if handled
+ */
+function MapCanvas({ width, height, imageUrl, imageOpacity, onImageError, tools = {}, cursor, children }) {
   const frameRef = useRef(null);
   const pointers = useRef(new Map());
+  const gesture = useRef(null);
   const [canvas, setCanvas] = useState(null);
   const [view, setView] = useState(null);
 
@@ -28,7 +40,15 @@ function MapCanvas({ width, height, imageUrl, imageOpacity, onImageError }) {
     if (canvas) setView(fitView({ width, height }, canvas));
   }, [canvas, width, height]);
 
-  useEffect(fit, [fit]);
+  // Fit when the map itself changes. When only the window does, keep the user's place and zoom.
+  const shown = useRef(null);
+  useEffect(() => {
+    if (!canvas) return;
+    const last = shown.current;
+    shown.current = { width, height, canvas };
+    if (!last || last.width !== width || last.height !== height) fit();
+    else setView((current) => current && resizeView(current, last.canvas, canvas));
+  }, [canvas, width, height, fit]);
 
   const zoom = useCallback(
     (factor, point) => {
@@ -64,32 +84,76 @@ function MapCanvas({ width, height, imageUrl, imageOpacity, onImageError }) {
     return { x: e.clientX - box.left, y: e.clientY - box.top };
   };
 
+  const toMap = ({ x, y }) => [view.x + x / view.scale, view.y + y / view.scale];
+
   const handlePointerDown = (e) => {
+    if (!view) return;
+    const { target } = e;
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    pointers.current.set(e.pointerId, pointOf(e));
+    const point = pointOf(e);
+    pointers.current.set(e.pointerId, point);
+
+    if (pointers.current.size > 1) {
+      if (gesture.current?.claimed) tools.onCancel?.();
+      gesture.current = { moved: true };
+      return;
+    }
+    const main = e.button === 0;
+    gesture.current = { start: point, target, main, moved: false };
+    gesture.current.claimed = main && Boolean(tools.onDown?.(toMap(point), target));
   };
 
   const handlePointerMove = (e) => {
+    if (!view) return;
     const previous = pointers.current.get(e.pointerId);
-    if (!previous) return;
     const next = pointOf(e);
+    if (!previous) {
+      tools.onHover?.(toMap(next));
+      return;
+    }
     const others = [...pointers.current.entries()].filter(([id]) => id !== e.pointerId);
     pointers.current.set(e.pointerId, next);
 
-    if (others.length === 0) {
-      pan(next.x - previous.x, next.y - previous.y);
-    } else if (others.length === 1) {
+    if (others.length === 1) {
       // Pinch: each finger moves the midpoint by half and changes the spread.
       const anchor = others[0][1];
       const spread = (p) => Math.hypot(p.x - anchor.x, p.y - anchor.y) || 1;
       pan((next.x - previous.x) / 2, (next.y - previous.y) / 2);
       zoom(spread(next) / spread(previous), { x: (next.x + anchor.x) / 2, y: (next.y + anchor.y) / 2 });
+      return;
     }
+    const current = gesture.current;
+    if (others.length || !current) return;
+
+    let from = previous;
+    if (!current.moved) {
+      if (Math.hypot(next.x - current.start.x, next.y - current.start.y) < DRAG_THRESHOLD) return;
+      current.moved = true;
+      from = current.start;
+    }
+    if (current.claimed) tools.onMove?.(toMap(next), true);
+    else pan(next.x - from.x, next.y - from.y);
   };
 
-  const handlePointerEnd = (e) => pointers.current.delete(e.pointerId);
+  const handlePointerUp = (e) => {
+    if (!pointers.current.delete(e.pointerId)) return;
+    const current = gesture.current;
+    if (pointers.current.size) return; // One finger of a pinch is still down: it keeps panning.
+    gesture.current = null;
+    if (!current || !view) return;
+    const point = toMap(pointOf(e));
+    if (current.claimed) tools.onUp?.(point, current.moved);
+    else if (!current.moved && current.main) tools.onTap?.(point, current.target, view.scale);
+  };
+
+  const handlePointerCancel = (e) => {
+    pointers.current.delete(e.pointerId);
+    if (gesture.current?.claimed) tools.onCancel?.();
+    gesture.current = null;
+  };
 
   const handleKeyDown = (e) => {
+    if (tools.onKey?.(e)) return;
     const actions = {
       ArrowLeft: () => pan(KEY_PAN, 0),
       ArrowRight: () => pan(-KEY_PAN, 0),
@@ -116,8 +180,9 @@ function MapCanvas({ width, height, imageUrl, imageOpacity, onImageError }) {
         onKeyDown={handleKeyDown}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerEnd}
-        onPointerCancel={handlePointerEnd}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+        style={cursor ? { cursor } : undefined}
       >
         {view && canvas && (
           <svg width="100%" height="100%" viewBox={toViewBox(view, canvas)}>
@@ -134,6 +199,7 @@ function MapCanvas({ width, height, imageUrl, imageOpacity, onImageError }) {
                 onError={onImageError}
               />
             )}
+            {children?.(view.scale)}
             <rect className="mc-border" x={0} y={0} width={width} height={height} />
           </svg>
         )}

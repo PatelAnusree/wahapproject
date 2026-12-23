@@ -4,6 +4,8 @@ import axios from "axios";
 import API_URL from "../config";
 import { authHeaders, useAuth } from "../context/AuthContext";
 import FloorPlanEditor from "../features/map/editor/FloorPlanEditor";
+import PublishedMap from "../features/map/visitor/PublishedMap";
+import { fetchPublishedMap } from "../features/map/visitor/visitorApi";
 import { errorMessage } from "../features/map/editor/mapApi";
 import { escapeHtml } from "../features/map/shared/escapeHtml";
 import { MapContainer, ImageOverlay, SVGOverlay, Marker, Popup, useMapEvents } from "react-leaflet";
@@ -287,9 +289,34 @@ function LiveMapEditor({ eventId }) {
   );
 }
 
+/** What visitors see now: the published map, or the older marker map with its simple editor. */
+function LiveTab({ eventId }) {
+  const [map, setMap] = useState(undefined);
+  useEffect(() => {
+    let current = true;
+    fetchPublishedMap(eventId).then(
+      (published) => current && setMap(published),
+      () => current && setMap(false)
+    );
+    return () => {
+      current = false;
+    };
+  }, [eventId]);
+
+  if (map === undefined) return <div className="fp-state">Loading map…</div>;
+  if (map === false) return <div className="fp-state" role="alert">The map could not be loaded. Check your connection and open this tab again.</div>;
+  if (!map) return <LiveMapEditor eventId={eventId} />;
+  return (
+    <div className="live-published">
+      <p>This is version {map.version}, exactly as visitors see it. To change it, open “Floor plan (draft)” and publish again.</p>
+      <div className="live-published-map"><PublishedMap eventId={eventId} map={map} fullView /></div>
+    </div>
+  );
+}
+
 const TABS = [
-  { key: "live", label: "Live map", Panel: LiveMapEditor },
-  { key: "plan", label: "Floor plan (draft)", Panel: FloorPlanEditor },
+  { key: "live", label: "Live map" },
+  { key: "plan", label: "Floor plan (draft)" },
 ];
 
 function AdminMapEditor() {
@@ -297,7 +324,12 @@ function AdminMapEditor() {
   const { role } = useAuth();
   const navigate = useNavigate();
   const [tab, setTab] = useState("live");
-  const { Panel } = TABS.find(({ key }) => key === tab);
+  const [planOpened, setPlanOpened] = useState(false);
+
+  const openTab = (key) => {
+    setTab(key);
+    if (key === "plan") setPlanOpened(true);
+  };
 
   return (
     <div className="map-editor-page">
@@ -307,13 +339,19 @@ function AdminMapEditor() {
         </button>
         <div className="map-editor-tabs" role="tablist" aria-label="Map editor">
           {TABS.map(({ key, label }) => (
-            <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
+            <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => openTab(key)}>
               {label}
             </button>
           ))}
         </div>
       </div>
-      <Panel key={eventId} eventId={eventId} />
+      {tab === "live" && <LiveTab key={eventId} eventId={eventId} />}
+      {/* Kept open once visited, so undo history and unsaved work survive switching tabs. */}
+      {planOpened && (
+        <div className="fp-panel" hidden={tab !== "plan"}>
+          <FloorPlanEditor key={eventId} eventId={eventId} active={tab === "plan"} />
+        </div>
+      )}
     </div>
   );
 }

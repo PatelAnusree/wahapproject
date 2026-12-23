@@ -8,8 +8,20 @@ const draftOf = (response) => response.data.draft;
 export const fetchDraft = (eventId) =>
   axios.get(mapUrl(eventId, "draft"), { headers: authHeaders() }).then(draftOf);
 
-export const saveMapSize = (eventId, revision, size) =>
-  axios.put(mapUrl(eventId, "draft"), { revision, geometry: size }, { headers: authHeaders() }).then(draftOf);
+export const saveDraft = (eventId, revision, geometry) =>
+  axios.put(mapUrl(eventId, "draft"), { revision, geometry }, { headers: authHeaders() }).then(draftOf);
+
+export const fetchLiveStalls = (eventId) =>
+  axios.get(`${API_URL}/api/stalls/${eventId}`, { headers: authHeaders() }).then((response) => response.data);
+
+const post = (eventId, path, body = {}) =>
+  axios.post(mapUrl(eventId, path), body, { headers: authHeaders() }).then((response) => response.data);
+
+export const checkMap = (eventId) => post(eventId, "validate");
+export const publishMap = (eventId, revision) => post(eventId, "publish", { revision });
+export const restoreVersion = (eventId, version) => post(eventId, `versions/${version}/restore`).then((data) => data.draft);
+export const fetchVersions = (eventId) =>
+  axios.get(mapUrl(eventId, "versions"), { headers: authHeaders() }).then((response) => response.data.versions);
 
 export const uploadPlan = (eventId, file) => {
   const data = new FormData();

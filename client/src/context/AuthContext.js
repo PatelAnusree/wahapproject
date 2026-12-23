@@ -57,6 +57,16 @@ export function AuthProvider({ children }) {
     refreshUser();
   }, [refreshUser]);
 
+  // All tabs share one login. When it changes in another tab, follow it here too,
+  // so the header and pages never show a different account than the one being used.
+  useEffect(() => {
+    const onStorage = (event) => {
+      if (event.key === TOKEN_KEY || event.key === null) refreshUser();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [refreshUser]);
+
   /**
    * Call after successful login / signup.
    * Stores token and sets user state.

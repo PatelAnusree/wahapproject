@@ -52,5 +52,15 @@ export const zoomAt = (view, factor, point, map, canvas) => {
 export const panBy = (view, dx, dy, map, canvas) =>
   keepInSight({ ...view, x: view.x - dx / view.scale, y: view.y - dy / view.scale }, map, canvas);
 
+/** Keep the same map point in the centre when the canvas changes size. */
+export const resizeView = (view, before, after) => {
+  const scale = view.scale * Math.min(after.width / before.width, after.height / before.height);
+  return {
+    scale,
+    x: view.x + before.width / 2 / view.scale - after.width / 2 / scale,
+    y: view.y + before.height / 2 / view.scale - after.height / 2 / scale,
+  };
+};
+
 export const toViewBox = (view, canvas) =>
   `${view.x} ${view.y} ${canvas.width / view.scale} ${canvas.height / view.scale}`;

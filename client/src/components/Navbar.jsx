@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import {
   FaMapMarkerAlt,
   FaSearch,
@@ -11,6 +11,22 @@ import API_URL from "../config";
 import "./Navbar.css";
 
 const CITIES = ["Hyderabad", "Mumbai", "Delhi", "Bangalore", "Pune", "Chennai", "Kolkata"];
+// Each role's own pages. "Dashboard" always means the signed-in person's own dashboard.
+const LINKS = {
+  user: [{ to: "/profile", label: "Profile" }],
+  organizer: [
+    { to: "/organizer", label: "Dashboard" },
+    { to: "/organizer/create", label: "Create Event" },
+    { to: "/profile", label: "Profile" },
+  ],
+  admin: [
+    { to: "/admin", label: "Admin Dashboard" },
+    { to: "/organizer", label: "My Events" },
+    { to: "/admin/banners", label: "Banners" },
+    { to: "/profile", label: "Profile" },
+  ],
+};
+
 const CITY_STORAGE_KEY = "wahap_selected_city";
 
 function Navbar() {
@@ -69,7 +85,8 @@ function Navbar() {
 
   // Ask for location permission on login if user city is not set
   useEffect(() => {
-    if (isLoggedIn && user && !user.city) {
+    // Admins manage every city, so they are not asked to choose one.
+    if (isLoggedIn && user && role !== "admin" && !user.city) {
       if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
           async (pos) => {
@@ -200,28 +217,13 @@ function Navbar() {
               <Link to="/signin" className="nav-link">Login/Register</Link>
             )}
 
-            {isLoggedIn && role === "user" && (
+            {isLoggedIn && (
               <>
-                <Link to="/profile" className="nav-link">Profile</Link>
-                <button onClick={handleLogout} className="nav-link logout-btn-inline">Logout</button>
-              </>
-            )}
-
-            {isLoggedIn && role === "organizer" && (
-              <>
-                <Link to="/organizer" className="nav-link">My Events</Link>
-                <Link to="/organizer/create" className="nav-link">Create Event</Link>
-                <Link to="/profile" className="nav-link">Profile</Link>
-                <button onClick={handleLogout} className="nav-link logout-btn-inline">Logout</button>
-              </>
-            )}
-
-            {isLoggedIn && role === "admin" && (
-              <>
-                <Link to="/admin" className="nav-link">Dashboard</Link>
-                <Link to="/admin?tab=all_users" className="nav-link">Users</Link>
-                <Link to="/admin?tab=organizer_requests" className="nav-link">Organizer Requests</Link>
-                <Link to="/admin/banners" className="nav-link">Banners</Link>
+                {(LINKS[role] || LINKS.user).map(({ to, label }) => (
+                  <NavLink key={to} to={to} end className={({ isActive }) => `nav-link ${isActive ? "is-current" : ""}`}>
+                    {label}
+                  </NavLink>
+                ))}
                 <button onClick={handleLogout} className="nav-link logout-btn-inline">Logout</button>
               </>
             )}

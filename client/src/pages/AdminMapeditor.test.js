@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import axios from "axios";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import AdminMapEditor from "./AdminMapeditor";
@@ -23,7 +23,11 @@ beforeEach(() => {
   jest.spyOn(window, "alert").mockImplementation(() => {});
   jest.spyOn(window, "confirm").mockReturnValue(true);
   jest.spyOn(axios, "get").mockImplementation(async (url) =>
-    url.endsWith("/map/draft") ? { data: { draft: currentDraft } } : { data: [stall] }
+    url.endsWith("/map/draft")
+      ? { data: { draft: currentDraft } }
+      : url.endsWith("/map")
+      ? Promise.reject({ response: { status: 404, data: { code: "MAP_NOT_PUBLISHED" } } })
+      : { data: url.endsWith("/map/versions") ? { versions: [] } : [stall] }
   );
 });
 
@@ -49,7 +53,7 @@ test("opens without a layout in the address, and shows names as text", async () 
   expect(await screen.findByText("<img src=x>")).toBeInTheDocument();
   // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
   expect(container.querySelector('img[src="x"]')).toBeNull();
-  expect(sentToken(axios.get.mock.calls[0][1])).toBe("Bearer token-1");
+  axios.get.mock.calls.forEach(([, config]) => expect(sentToken(config)).toBe("Bearer token-1"));
 });
 
 test("a refused delete keeps the stall and says why", async () => {
@@ -89,5 +93,47 @@ test("choosing a venue shape saves it against the loaded revision", async () => 
   fireEvent.click(screen.getByRole("tab", { name: /floor plan/i }));
   fireEvent.click(await screen.findByRole("button", { name: "Wide 4:3" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "Wide 4:3" })).toHaveAttribute("aria-pressed", "true"));
-  expect(put.mock.calls[0][1]).toEqual({ revision: 1, geometry: { width: 4, height: 3 } });
+  expect(put.mock.calls[0][1]).toEqual({
+    revision: 1,
+    geometry: { width: 4, height: 3, features: [], metersPerUnit: null, nav: { cellSize: 5, clearance: 4, movement: 4 } },
+  });
+});
+
+test("live places are added to the draft and saved with their link", async () => {
+  jest.useFakeTimers();
+  try {
+    const put = jest.spyOn(axios, "put").mockImplementation(async (_url, body) => ({
+      data: { draft: { ...draft({ revision: body.revision + 1 }), geometry: body.geometry } },
+    }));
+    open();
+    fireEvent.click(screen.getByRole("tab", { name: /floor plan/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /add 1 place/i }));
+    expect(screen.queryByRole("button", { name: /add 1 place/i })).toBeNull();
+    await act(async () => jest.advanceTimersByTime(1000));
+    expect(put.mock.calls[0][1].geometry.features).toMatchObject([{ kind: "place", stallId: "s1", label: "<img src=x>" }]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await act(async () => jest.advanceTimersByTime(1000));
+    expect(put.mock.calls[1][1]).toMatchObject({ revision: 2, geometry: { features: [] } });
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test("a conflict offers both versions", async () => {
+  jest.useFakeTimers();
+  try {
+    jest.spyOn(axios, "put").mockRejectedValueOnce({ response: { status: 409, data: { message: "Someone else changed this map." } } });
+    open();
+    fireEvent.click(screen.getByRole("tab", { name: /floor plan/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /add 1 place/i }));
+    await act(async () => jest.advanceTimersByTime(1000));
+    expect(screen.getByText(/someone else changed/i)).toBeInTheDocument();
+    currentDraft = draft({ revision: 7 });
+    fireEvent.click(screen.getByRole("button", { name: /load their version/i }));
+    expect(await screen.findByRole("button", { name: /add 1 place/i })).toBeInTheDocument();
+    expect(screen.queryByText(/someone else changed/i)).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
 });

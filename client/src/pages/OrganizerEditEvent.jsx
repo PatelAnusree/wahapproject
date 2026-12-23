@@ -120,6 +120,17 @@ function OrganizerEditEvent() {
               <input type="date" name="endDate" value={eventData.endDate} onChange={handleChange} className="p-input" />
             </div>
             <div className="form-group">
+              <label>Duration</label>
+              <input name="duration" value={eventData.duration || ""} onChange={handleChange} placeholder="e.g. 2 Days" className="p-input" />
+            </div>
+            <div className="form-group">
+              <label>Entry</label>
+              <select name="ticketType" value={eventData.ticketType || "Free"} onChange={handleChange} className="p-input">
+                <option value="Free">Free Entry</option>
+                <option value="Paid">Paid Ticket</option>
+              </select>
+            </div>
+            <div className="form-group">
               <label>Age Limit</label>
               <input name="ageLimit" value={eventData.ageLimit} onChange={handleChange} className="p-input" />
             </div>

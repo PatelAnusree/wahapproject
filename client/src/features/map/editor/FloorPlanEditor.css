@@ -48,14 +48,16 @@
 }
 
 .mc-shell {
-  position: relative;
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 10px;
   min-width: 0;
 }
 
 .mc-frame {
-  position: absolute;
-  inset: 0;
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
   border: 1px solid #e2e8f0;
   border-radius: 20px;
@@ -71,14 +73,8 @@
 .mc-sheet { fill: #ffffff; }
 .mc-border { fill: none; stroke: #94a3b8; stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
 
-.mc-zoom {
-  position: absolute;
-  top: 14px;
-  left: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
+/* Below the map, so the buttons never cover something to draw on. */
+.mc-zoom { display: flex; justify-content: center; gap: 8px; }
 
 .mc-zoom button {
   min-width: 44px;
@@ -92,7 +88,7 @@
   cursor: pointer;
 }
 
-.fp-sidebar { box-sizing: border-box; overflow-y: auto; }
+.fp-sidebar { box-sizing: border-box; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
 .fp-sidebar label { display: block; margin: 16px 0 6px; font-size: 14px; font-weight: 600; }
 .fp-help { margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: #64748b; }
 .fp-sidebar .map-input { margin-bottom: 8px; }
@@ -132,9 +128,61 @@
 .fp-state { margin: auto; padding: 40px 20px; text-align: center; }
 .status-error { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
 
+.fp-panel:not([hidden]) { display: flex; flex: 1; min-height: 0; }
+.fp-canvas { display: flex; flex: 1; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
+
+.fp-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fp-toolbar label { display: flex; align-items: center; gap: 6px; min-height: 40px; font-size: 14px; font-weight: 600; }
+.fp-save { margin-left: auto; font-size: 13px; color: #64748b; }
+.fp-save.is-error { color: #b91c1c; font-weight: 600; }
+.fp-stage { position: relative; display: flex; flex: 1; min-height: 0; }
+/* Over the map rather than above it, so messages do not move what is being drawn. */
+.fp-messages { position: absolute; top: 14px; left: 14px; right: 14px; z-index: 1; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
+.fp-messages > * { pointer-events: auto; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.15); }
+.fp-message { margin: 0; padding: 8px 14px; border-radius: 10px; background: #fef2f2; color: #b91c1c; font-size: 14px; font-weight: 600; }
+
+.fp-section { margin: 0 0 18px; padding: 0 0 18px; border-bottom: 1px solid #e2e8f0; }
+.fp-section h4 { margin: 0 0 10px; font-size: 15px; overflow-wrap: anywhere; }
+.fp-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.fp-row { display: flex; gap: 8px; }
+.fp-row label { flex: 1; min-width: 0; }
+.fp-sidebar .fp-section label { margin: 10px 0 0; }
+.fp-sidebar .map-input { margin: 4px 0 0; padding: 10px 12px; font-size: 14px; }
+.fp-sidebar input[type="range"] { width: 100%; }
+.fp-sidebar summary { cursor: pointer; font-size: 15px; font-weight: 700; }
+.fp-secondary.is-primary { border-color: #0f172a; background: #0f172a; color: #ffffff; }
+.fp-secondary.is-danger { border-color: #fecaca; color: #b91c1c; }
+
+.fp-issues { margin: 0; padding: 0; list-style: none; max-height: 180px; overflow-y: auto; }
+.fp-issues button { width: 100%; padding: 8px 0; border: 0; background: none; color: #b91c1c; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.fp-issues button:hover { text-decoration: underline; }
+
+.fp-issues.is-warning button, .fp-issues.is-warning span { color: #92400e; }
+.fp-issues span { display: block; padding: 8px 0; color: #b91c1c; font-size: 13px; }
+.fp-sidebar .fp-section .fp-check { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.route-steps { margin: 8px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.7; }
+.fp-versions { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.fp-versions li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }
+
+.sh-outline { fill: none; stroke: #2563eb; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
+.sh-dot { fill: #ffffff; stroke: #2563eb; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.sh-handle { cursor: move; }
+.sh-handle.is-middle .sh-dot { opacity: 0.55; }
+.sh-handle.is-active .sh-dot { fill: #2563eb; }
+.sh-handle.is-rotate { cursor: grab; }
+.sh-handle.is-rotate .sh-dot { fill: #2563eb; }
+.sh-drawing { fill: rgba(37, 99, 235, 0.15); stroke: #2563eb; stroke-width: 2; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.sh-drawing.is-open { fill: none; }
+.sh-drawing.is-scale { stroke: #ff0844; stroke-width: 3; stroke-dasharray: none; }
+
 @media (max-width: 968px) {
   .map-editor-page { height: auto; min-height: 100vh; }
   .fp-layout { flex-direction: column; padding: 12px; }
-  .mc-shell { flex: none; height: 60vh; min-height: 280px; }
+  .fp-canvas { flex: none; }
+  .mc-shell { flex: 1; height: 60vh; min-height: 280px; }
   .fp-sidebar { width: 100%; }
 }
+
+.live-published { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 12px 20px 20px; }
+.live-published > p { margin: 0 0 12px; color: #475569; font-size: 14px; }
+.live-published-map { position: relative; flex: 1; min-height: 0; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; }

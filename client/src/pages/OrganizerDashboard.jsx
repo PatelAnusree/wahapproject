@@ -71,7 +71,7 @@ function OrganizerDashboard() {
         {/* Header */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32 }}>
           <div>
-            <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, color: "#111827" }}>Organizer Dashboard</h1>
+            <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, color: "#111827" }}>{role === "admin" ? "My Events" : "Organizer Dashboard"}</h1>
             <p style={{ margin: "6px 0 0", color: "#6b7280", fontSize: 14 }}>Welcome, {user?.name}. Manage your events below.</p>
           </div>
           <button

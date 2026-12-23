@@ -5,9 +5,11 @@
 import '@testing-library/jest-dom';
 
 // jsdom does not provide these browser features.
+import { webcrypto } from 'crypto';
 import { TextDecoder, TextEncoder } from 'util';
 
 Object.assign(global, { TextDecoder, TextEncoder });
+if (!global.crypto?.getRandomValues) Object.defineProperty(global, 'crypto', { value: webcrypto });
 global.ResizeObserver = class {
   observe() {}
   disconnect() {}

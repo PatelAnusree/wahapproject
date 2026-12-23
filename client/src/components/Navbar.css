@@ -655,3 +655,17 @@
 .city-modal-skip:hover {
   color: #ff0844;
 }
+
+/* The page being viewed */
+.nav-link.is-current {
+  color: #ff0844;
+  font-weight: 700;
+}
+
+/* Let the links wrap on small screens instead of running off the side. */
+@media (max-width: 768px) {
+  .navbar .nav-right,
+  .navbar .nav-links { flex-wrap: wrap; }
+  .navbar .nav-right { gap: 8px; width: 100%; }
+  .navbar .nav-link { padding: 6px 8px; }
+}

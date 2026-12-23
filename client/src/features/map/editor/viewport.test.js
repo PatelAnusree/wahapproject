@@ -1,4 +1,4 @@
-import { fitView, panBy, zoomAt } from "./viewport";
+import { fitView, panBy, resizeView, zoomAt } from "./viewport";
 
 const canvas = { width: 800, height: 600 };
 const mapPointAt = (view, point) => ({ x: view.x + point.x / view.scale, y: view.y + point.y / view.scale });
@@ -24,6 +24,13 @@ test("zooming keeps the point under the cursor still", () => {
   const after = mapPointAt(zoomAt(view, 2, cursor, map, canvas), cursor);
   expect(after.x).toBeCloseTo(before.x);
   expect(after.y).toBeCloseTo(before.y);
+});
+
+test("resizing the window keeps the centre", () => {
+  const view = zoomAt(fitView({ width: 1000, height: 500 }, canvas), 3, { x: 200, y: 250 }, { width: 1000, height: 500 }, canvas);
+  const after = resizeView(view, canvas, { width: 400, height: 300 });
+  expect(after.scale).toBeCloseTo(view.scale / 2);
+  expect(mapPointAt(after, { x: 200, y: 150 }).x).toBeCloseTo(mapPointAt(view, { x: 400, y: 300 }).x);
 });
 
 test("zoom has limits and the map cannot be dragged out of sight", () => {

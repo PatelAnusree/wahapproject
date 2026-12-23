@@ -20,6 +20,7 @@ import OrganizerEditEvent from "./pages/OrganizerEditEvent";
 
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
+import RequireEventManager from "./components/RequireEventManager";
 import { useAuth } from "./context/AuthContext";
 
 // ─── Route Guards ────────────────────────────────────────────────────────────
@@ -61,10 +62,8 @@ const RequireOrganizerOrAdmin = ({ children }) => {
 
 function AppContent() {
   const location = useLocation();
-  // Hide navbar/footer on full-screen map and admin pages
-  const hideNavbarFooter =
-    location.pathname.includes("/map") ||
-    location.pathname.startsWith("/admin");
+  // The map pages use the whole screen and have their own way back.
+  const hideNavbarFooter = /^\/(event\/[^/]+\/map|(admin|organizer)\/map\/)/.test(location.pathname);
 
   return (
     <>
@@ -86,8 +85,8 @@ function AppContent() {
         {/* Organizer dashboard */}
         <Route path="/organizer" element={<RequireOrganizerOrAdmin><OrganizerDashboard /></RequireOrganizerOrAdmin>} />
         <Route path="/organizer/create" element={<RequireOrganizerOrAdmin><OrganizerCreateEvent /></RequireOrganizerOrAdmin>} />
-        <Route path="/organizer/edit/:id" element={<RequireOrganizerOrAdmin><OrganizerEditEvent /></RequireOrganizerOrAdmin>} />
-        <Route path="/organizer/map/:eventId" element={<RequireOrganizerOrAdmin><AdminMapEditor /></RequireOrganizerOrAdmin>} />
+        <Route path="/organizer/edit/:id" element={<RequireOrganizerOrAdmin><RequireEventManager><OrganizerEditEvent /></RequireEventManager></RequireOrganizerOrAdmin>} />
+        <Route path="/organizer/map/:eventId" element={<RequireOrganizerOrAdmin><RequireEventManager><AdminMapEditor /></RequireEventManager></RequireOrganizerOrAdmin>} />
 
         {/* Admin only */}
         <Route path="/admin" element={<RequireRole role="admin"><AdminDashboard /></RequireRole>} />

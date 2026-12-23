@@ -1,0 +1,47 @@
+.pm-shell { display: flex; height: 620px; background: #ffffff; color: #0f172a; font-family: 'Outfit', sans-serif; }
+/* Fills its container exactly, so a long list of places scrolls instead of stretching the page. */
+.pm-shell.is-full { position: absolute; inset: 0; height: auto; }
+.pm-stage { position: relative; flex: 1; min-width: 0; }
+
+/* The older map paints every Leaflet map red. */
+.pm-stage .pm-map.leaflet-container { width: 100%; height: 100%; background: #eef1f5 !important; }
+.pm-map .leaflet-overlay-pane svg [data-feature] { cursor: pointer; }
+.pm-whole { position: absolute; right: 12px; bottom: 12px; z-index: 500; }
+
+.pm-panel { flex: 0 0 320px; box-sizing: border-box; padding: 20px; border-left: 1px solid #e2e8f0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+.pm-panel section + section { margin-top: 20px; padding-top: 20px; border-top: 1px solid #e2e8f0; }
+.pm-panel h3 { margin: 0 0 10px; font-size: 18px; overflow-wrap: anywhere; }
+.pm-panel h4 { margin: 0 0 8px; font-size: 15px; }
+.pm-panel label { display: block; margin-bottom: 10px; font-size: 14px; font-weight: 600; }
+.pm-panel select, .pm-panel input, .pm-panel textarea {
+  display: block; box-sizing: border-box; width: 100%; min-height: 44px; margin-top: 4px; padding: 10px 12px;
+  border: 1px solid #cbd5e1; border-radius: 10px; background: #ffffff; color: #0f172a; font: inherit; font-size: 15px; font-weight: 400;
+}
+.pm-shell :focus-visible { outline: 3px solid #fda4af; outline-offset: 1px; }
+
+.pm-button { min-height: 44px; padding: 0 16px; border: 1px solid #cbd5e1; border-radius: 10px; background: #ffffff; color: #0f172a; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.pm-button:hover { background: #f8fafc; }
+.pm-button:disabled { opacity: 0.55; cursor: default; }
+.pm-button.is-primary { border-color: #e0063b; background: #e0063b; color: #ffffff; }
+.pm-row { display: flex; gap: 8px; margin-top: 12px; }
+.pm-row .pm-button { flex: 1; }
+.pm-link { margin: 0 0 12px; padding: 6px 0; border: 0; background: none; color: #be123c; font: inherit; font-weight: 600; cursor: pointer; }
+.pm-muted { margin: 0; color: #64748b; font-size: 14px; }
+
+.pm-places { margin: 10px 0 0; padding: 0; list-style: none; }
+.pm-places button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pm-places button:hover { background: #f1f5f9; }
+.pm-places .pm-muted { margin-left: auto; font-size: 12px; }
+.route-steps { margin: 8px 0 14px; padding-left: 20px; font-size: 14px; line-height: 1.7; }
+
+.pm-feedback { margin-top: 20px; }
+.pm-feedback ul { margin: 0 0 12px; padding: 0; list-style: none; font-size: 14px; }
+.pm-feedback li { padding: 8px 0; border-bottom: 1px solid #eef2f6; overflow-wrap: anywhere; }
+.pm-feedback form { display: grid; gap: 8px; margin-top: 10px; }
+
+@media (max-width: 860px) {
+  .pm-shell, .pm-shell.is-full { position: static; flex-direction: column; height: auto; }
+  .pm-stage { flex: none; height: 52vh; min-height: 280px; }
+  .pm-panel { flex: none; border-top: 1px solid #e2e8f0; border-left: 0; overflow: visible; }
+  .full-map-canvas:has(.pm-shell) { overflow-y: auto; background: #ffffff; }
+}
