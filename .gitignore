@@ -1,0 +1,50 @@
+# Note: Git does not support comments on the same line as a pattern.
+
+# Environment files and secrets
+.env
+.env.*
+# Safe to share only while they contain no real secrets
+!.env.example
+!.env.development
+*.pem
+*.key
+
+# Dependencies (package-lock.json is tracked so everyone installs the same versions)
+node_modules/
+
+# Build and generated output
+build/
+dist/
+.next/
+coverage/
+.nyc_output/
+.cache/
+.eslintcache
+*.tsbuildinfo
+
+# Uploaded images, except the placeholders the app uses as defaults
+server/uploads/*
+!server/uploads/placeholder_*.jpg
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+error_log.txt
+server_error.txt
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editors and temporary files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.tmp
+*.bak

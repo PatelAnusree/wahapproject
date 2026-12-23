@@ -1,0 +1,10 @@
+# Environment files, secrets, uploads, logs and editor files are covered by ../.gitignore.
+# These are repeated so the server folder stays safe if it is ever used on its own.
+.env
+.env.*
+!.env.example
+!.env.development
+
+node_modules/
+dist/
+build/

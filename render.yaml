@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: wahap-server
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node index.js
+    envVars:
+      - key: MONGODB_URI
+        sync: false # set the value in the Render dashboard, never here
+      - key: JWT_SECRET
+        sync: false # required: at least 32 random characters, set in the Render dashboard
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
