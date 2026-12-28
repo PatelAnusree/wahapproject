@@ -92,7 +92,9 @@ const crossesItself = (points) => {
   return edges.some(([a, b], i) =>
     edges.some(([c, d], j) => {
       if (j <= i + 1 || (i === 0 && j === edges.length - 1)) return false;
-      return side(a, b, c) * side(a, b, d) <= 0 && side(c, d, a) * side(c, d, b) <= 0;
+      // Two sides on the same line but apart, as around a row of rooms, do not cross.
+      const apart = [0, 1].some((n) => Math.max(a[n], b[n]) < Math.min(c[n], d[n]) || Math.max(c[n], d[n]) < Math.min(a[n], b[n]));
+      return !apart && side(a, b, c) * side(a, b, d) <= 0 && side(c, d, a) * side(c, d, b) <= 0;
     })
   );
 };

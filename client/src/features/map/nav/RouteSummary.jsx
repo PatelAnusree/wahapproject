@@ -1,12 +1,12 @@
 import { featureName } from "../render/theme";
-import { buildInstructions, formatDistance, formatTime } from "./instructions";
+import { buildInstructions, formatDistance, formatTime, mainBends } from "./instructions";
 import { ROUTE_PROBLEMS } from "./route";
 
 /** Distance, time and directions for a route, or why there is none. */
 function RouteSummary({ route, from, to, nav, features, metersPerUnit }) {
   if (!route.found) return <p className="fp-message" role="alert">{ROUTE_PROBLEMS[route.reason]}</p>;
   const names = new Map(features.map((feature) => [feature.id, featureName(feature)]));
-  const steps = buildInstructions(route.points, {
+  const steps = buildInstructions(nav.movement === 8 ? mainBends(route.points) : route.points, {
     fromName: names.get(from),
     toName: names.get(to),
     landmarks: nav.access

@@ -13,7 +13,7 @@ const NUDGE = { ArrowLeft: [-GRID, 0], ArrowRight: [GRID, 0], ArrowUp: [0, -GRID
  * Turns pointer and keyboard input into map changes.
  * A drag is only a preview until it ends, so each drag is one undo step.
  */
-export const useMapTools = ({ features, map, snap, commit, notify, onScaleLine }) => {
+export const useMapTools = ({ features, map, snap, commit, notify, onScaleLine, onPick }) => {
   const [tool, setToolState] = useState(SELECT);
   const [selectedId, setSelectedId] = useState(null);
   const [activePoint, setActivePoint] = useState(null);
@@ -164,6 +164,11 @@ export const useMapTools = ({ features, map, snap, commit, notify, onScaleLine }
   const onTap = (point, target, scale) => {
     if (tool.mode === "select") {
       select(target.closest("[data-feature]")?.dataset.feature || null);
+      return;
+    }
+    if (tool.mode === "pick") {
+      setTool(SELECT);
+      onPick(clampPoint(point, map));
       return;
     }
     if (tool.mode !== "draw") return;

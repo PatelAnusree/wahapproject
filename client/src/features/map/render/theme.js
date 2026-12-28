@@ -13,7 +13,8 @@ export const PLACE_STYLES = {
 
 export const KIND_LABELS = {
   place: "Place",
-  corridor: "Corridor",
+  corridor: "Walkway",
+  ground: "Grass or water",
   wall: "Wall",
   obstacle: "Obstacle",
   restricted: "Restricted area",

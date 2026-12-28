@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { KIND_LABELS, PLACE_STYLES, featureName } from "../render/theme";
 import { rotateShape, shapePoints } from "../shared/geometry";
-import { SHAPES_BY_KIND, setPlaceType } from "./features";
+import { SHAPES_BY_KIND, convertFeature, setPlaceType } from "./features";
 import { SELECT } from "./useMapTools";
 
 const SHAPE_LABELS = { rect: "Rectangle", polygon: "Free shape", polyline: "Line" };
@@ -49,8 +49,8 @@ export function ToolPanel({ tools }) {
               start("place", tool.shape, e.target.value);
             }}
           >
-            {Object.entries(PLACE_STYLES).map(([type, { label, icon }]) => (
-              <option key={type} value={type}>{icon} {label}</option>
+            {Object.entries(PLACE_STYLES).map(([type, { label }]) => (
+              <option key={type} value={type}>{label}</option>
             ))}
           </select>
         </label>
@@ -99,7 +99,7 @@ const NumberField = ({ label, value, min, max, onChange }) => {
   );
 };
 
-export function SelectionPanel({ tools, onDuplicate }) {
+export function SelectionPanel({ tools, features, onDuplicate }) {
   const { selected, change, removeSelected, activePoint } = tools;
   if (!selected) return null;
   const { shape, kind } = selected;
@@ -126,8 +126,8 @@ export function SelectionPanel({ tools, onDuplicate }) {
           <label>
             Type
             <select className="map-input" value={selected.placeType} onChange={(e) => change(selected, setPlaceType(selected, e.target.value))}>
-              {Object.entries(PLACE_STYLES).map(([type, { label, icon }]) => (
-                <option key={type} value={type}>{icon} {label}</option>
+              {Object.entries(PLACE_STYLES).map(([type, { label }]) => (
+                <option key={type} value={type}>{label}</option>
               ))}
             </select>
           </label>
@@ -161,6 +161,33 @@ export function SelectionPanel({ tools, onDuplicate }) {
             <p className="fp-help">People walk through this, so it needs no entrance side.</p>
           )}
         </>
+      )}
+
+      {kind === "ground" && (
+        <label>
+          Surface
+          <select className="map-input" value={selected.surface || "grass"} onChange={(e) => update({ surface: e.target.value })}>
+            <option value="grass">Grass</option>
+            <option value="paving">Paving</option>
+            <option value="water">Water</option>
+          </select>
+        </label>
+      )}
+      {kind === "obstacle" && (
+        <label>
+          Drawn as
+          <select className="map-input" value={selected.look || "barrier"} onChange={(e) => update({ look: e.target.value })}>
+            <option value="barrier">Barrier or crates</option>
+            <option value="tree">Tree</option>
+          </select>
+        </label>
+      )}
+      {(kind === "obstacle" || kind === "place") && (
+        <div className="fp-buttons">
+          <button type="button" className="fp-secondary" onClick={() => change(selected, convertFeature(selected, features))}>
+            {kind === "place" ? "This is an obstacle" : "This is a stall or place"}
+          </button>
+        </div>
       )}
 
       {shape.type === "rect" && (

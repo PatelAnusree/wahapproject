@@ -121,3 +121,20 @@ test("a large map is checked quickly", () => {
   assert.ok(elapsed < 5000, `${elapsed} ms`);
   console.log(`400 stalls on a 400x400 grid: ${Math.round(elapsed)} ms`);
 });
+
+test("grass and water close the walkway under them, and a later path crosses them", () => {
+  const { CELL, buildGrid } = require("../services/map/navGrid");
+  const rect = (x, y, w, h) => ({ type: "rect", x, y, w, h, rotation: 0 });
+  const features = [
+    { id: "way", kind: "corridor", shape: rect(100, 100, 200, 200) },
+    { id: "lawn", kind: "ground", surface: "grass", shape: rect(100, 100, 100, 100) },
+  ];
+  const at = (list, x, y) => {
+    const grid = buildGrid({ width: 200, height: 200, features: list, nav: {} });
+    return grid.cells[Math.floor(y / grid.cellSize) * grid.cols + Math.floor(x / grid.cellSize)];
+  };
+  assert.equal(at(features, 20, 20), CELL.WALKABLE);
+  assert.equal(at(features, 102, 102), CELL.OUTSIDE);
+  const path = { id: "path", kind: "corridor", shape: { type: "polyline", points: [[100, 0], [100, 200]], thickness: 20 } };
+  assert.equal(at([...features, path], 102, 102), CELL.WALKABLE);
+});

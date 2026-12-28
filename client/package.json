@@ -5,6 +5,7 @@
   "dependencies": {
     "@fontsource-variable/anek-latin": "^5.3.1",
     "@react-oauth/google": "^0.13.4",
+    "@tesseract.js-data/eng": "^1.0.0",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
@@ -20,12 +21,14 @@
     "react-leaflet": "^5.0.0",
     "react-router-dom": "^7.13.1",
     "react-scripts": "5.0.1",
+    "tesseract.js": "^6.0.1",
+    "tesseract.js-core": "^6.0.0",
     "web-vitals": "^2.1.4"
   },
   "scripts": {
-    "prestart": "node sync-env.js",
+    "prestart": "node sync-env.js && node copy-ocr.js",
     "start": "react-scripts start",
-    "prebuild": "node check-env.js",
+    "prebuild": "node check-env.js && node copy-ocr.js",
     "build": "react-scripts build",
     "test": "react-scripts test",
     "eject": "react-scripts eject"

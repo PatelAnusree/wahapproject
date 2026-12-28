@@ -11,6 +11,7 @@ export const DEFAULT_THICKNESS = { wall: 6, corridor: 40 };
 export const SHAPES_BY_KIND = {
   place: ["rect", "polygon"],
   corridor: ["polyline", "rect", "polygon"],
+  ground: ["polygon", "rect"],
   wall: ["polyline"],
   obstacle: ["rect", "polygon"],
   restricted: ["rect", "polygon"],
@@ -37,6 +38,7 @@ const nextLabel = (placeType, features) => {
 
 export const createFeature = (kind, shape, placeType, features) => {
   const feature = { id: newId(), kind, shape };
+  if (kind === "ground") return { ...feature, surface: "grass" };
   if (kind !== "place") return feature;
   return {
     ...feature,
@@ -52,6 +54,10 @@ export const setPlaceType = (feature, placeType) => ({
   placeType,
   entrance: isGate(placeType) ? null : feature.entrance || { edge: 0, offset: 0.5 },
 });
+
+/** Turn an obstacle into a place, or a place into an obstacle, where detection got it wrong. */
+export const convertFeature = ({ id, kind, shape }, features) =>
+  kind === "place" ? { id, kind: "obstacle", shape, look: "barrier" } : { ...createFeature("place", shape, "stall", features), id };
 
 /** Why a finished outline cannot be used, or null. */
 export const shapeProblem = (shape) => {

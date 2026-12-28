@@ -1,4 +1,4 @@
-import { accessOf, cellCenter } from "./grid";
+import { accessOf, cellCenter, isOpen } from "./grid";
 import { findPath } from "./astar";
 
 export const WALKING_SPEED = 1.2; // metres per second, an unhurried walk
@@ -37,6 +37,64 @@ const alignToDoor = (points, door, cellSize) => {
   return near(first[axis], second[axis]) ? [shift(first), shift(second), ...rest] : [shift(first), second, ...rest];
 };
 
+const ROOM = 4; // cells: how far from an edge people stop caring about it
+
+/** A cost for cells beside an edge or obstacle, so routes keep to the middle of a walkway. */
+const crowdingOf = (nav) => {
+  if (nav.crowding) return nav.crowding;
+  const { cells, cols, rows } = nav;
+  const distance = new Uint8Array(cells.length).fill(255);
+  let edge = [];
+  cells.forEach((code, i) => {
+    if (!isOpen(code)) {
+      distance[i] = 0;
+      edge.push(i);
+    }
+  });
+  for (let step = 1; step <= ROOM && edge.length; step += 1) {
+    const next = [];
+    for (const cell of edge) {
+      const col = cell % cols;
+      for (const [near, valid] of [[cell - 1, col > 0], [cell + 1, col < cols - 1], [cell - cols, cell >= cols], [cell + cols, cell + cols < cols * rows]]) {
+        if (valid && distance[near] === 255) {
+          distance[near] = step;
+          next.push(near);
+        }
+      }
+    }
+    edge = next;
+  }
+  nav.crowding = Float32Array.from(distance, (d) => (d > ROOM ? 0 : (ROOM + 1 - d) * 0.35));
+  return nav.crowding;
+};
+
+/** Straighten the small steps of a diagonal route, without leaving the walkway. */
+const smooth = (points, nav) => {
+  const { cells, cols, cellSize } = nav;
+  const clear = ([ax, ay], [bx, by]) => {
+    const steps = Math.ceil(lengthOf([ax, ay], [bx, by]) / (cellSize / 4));
+    for (let i = 0; i <= steps; i += 1) {
+      const [x, y] = [ax + ((bx - ax) * i) / steps, ay + ((by - ay) * i) / steps];
+      if (!isOpen(cells[Math.floor(y / cellSize) * cols + Math.floor(x / cellSize)])) return false;
+    }
+    return true;
+  };
+  const close = ([px, py], [ax, ay], [bx, by]) => {
+    const length = lengthOf([ax, ay], [bx, by]) || 1;
+    return Math.abs((bx - ax) * (ay - py) - (ax - px) * (by - ay)) / length <= cellSize * 0.8;
+  };
+  const isStraight = (from, to) =>
+    points.slice(from + 1, to).every((point) => close(point, points[from], points[to])) && clear(points[from], points[to]);
+  const result = [points[0]];
+  for (let from = 0; from < points.length - 1; ) {
+    let to = from + 1;
+    while (to + 1 < points.length && isStraight(from, to + 1)) to += 1;
+    result.push(points[to]);
+    from = to;
+  }
+  return result;
+};
+
 /**
  * Route between the entrances of two places.
  * Returns { found: true, points, length, meters, seconds } or { found: false, reason }.
@@ -47,10 +105,12 @@ export const buildRoute = (nav, fromId, toId, metersPerUnit) => {
   const from = accessOf(nav, fromId);
   const to = accessOf(nav, toId);
   if (!from || !to) return { found: false, reason: "no-access" };
-  const path = findPath(nav, from.cell, to.cell);
+  const free = nav.movement === 8;
+  const path = findPath(free ? { ...nav, crowding: crowdingOf(nav) } : nav, from.cell, to.cell);
   if (!path) return { found: false, reason: "unreachable" };
 
-  let points = corners(path.map((cell) => cellCenter(nav, cell)));
+  const centers = path.map((cell) => cellCenter(nav, cell));
+  let points = free ? smooth(centers, nav) : corners(centers);
   points = alignToDoor(points, from.point, nav.cellSize);
   points = alignToDoor([...points].reverse(), to.point, nav.cellSize).reverse();
   points = corners([from.point, ...points, to.point]);

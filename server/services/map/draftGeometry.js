@@ -7,7 +7,7 @@
 const HttpError = require("../httpError");
 const { NAV_DEFAULTS } = require("./navGrid");
 
-const LIMITS = { features: 2000, points: 200, label: 80, thickness: 200 };
+const LIMITS = { features: 2000, points: 400, label: 80, thickness: 200 };
 // Drafts may keep shapes outside the 0-1000 map, for example after the plan was replaced.
 const MIN_COORDINATE = -2000;
 const MAX_COORDINATE = 3000;
@@ -17,9 +17,17 @@ const GATE_TYPES = ["entry", "exit"];
 const SHAPES_BY_KIND = {
   place: ["rect", "polygon"],
   corridor: ["rect", "polygon", "polyline"],
+  ground: ["rect", "polygon"],
   wall: ["polyline"],
   obstacle: ["rect", "polygon"],
   restricted: ["rect", "polygon"],
+};
+
+// How a shape looks. Only `ground` changes where people can walk: it covers walkways drawn before it.
+const LOOKS = {
+  corridor: { field: "surface", values: ["path", "floor"] },
+  ground: { field: "surface", values: ["grass", "paving", "water"], fallback: "grass" },
+  obstacle: { field: "look", values: ["barrier", "tree"] },
 };
 
 const fail = (index, message) => {
@@ -100,7 +108,11 @@ const cleanFeatures = (features, stallIds = []) => {
     if (typeof kind !== "string" || !Object.hasOwn(SHAPES_BY_KIND, kind)) fail(index, "has an unknown kind.");
 
     const shape = readShape(feature.shape, kind, index);
-    if (kind !== "place") return { id, kind, shape };
+    if (kind !== "place") {
+      const look = LOOKS[kind];
+      const value = look && (look.values.includes(feature[look.field]) ? feature[look.field] : look.fallback);
+      return { id, kind, shape, ...(value ? { [look.field]: value } : {}) };
+    }
 
     const place = readPlace(feature, shape, index, available);
     if (place.stallId) available.delete(place.stallId); // One shape per stall.

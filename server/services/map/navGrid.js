@@ -4,7 +4,7 @@
  */
 const { entranceOf, prepareShape, shapeCenter } = require("./geometry");
 
-const BUILDER_VERSION = 1;
+const BUILDER_VERSION = 2;
 const CELL = { OUTSIDE: 0, WALKABLE: 1, OBSTACLE: 2, RESTRICTED: 3, PLACE: 4, CLEARANCE: 5, GATE: 6 };
 const NAV_DEFAULTS = { cellSize: 5, clearance: 4, movement: 4 };
 
@@ -40,15 +40,16 @@ const buildGrid = ({ width, height, features, nav }) => {
   };
 
   const prepared = features.map((feature) => ({ feature, shape: prepareShape(feature.shape) }));
-  const open = (test, code) => {
+  const open = (test, codeOf) => {
     for (const { feature, shape } of prepared.filter(({ feature: f }) => test(f))) {
       eachCell(shape.bounds, 0, (index, col, row) => {
-        if (shape.contains(middle(col), middle(row))) cells[index] = code;
+        if (shape.contains(middle(col), middle(row))) cells[index] = codeOf(feature);
       });
     }
   };
-  open((feature) => feature.kind === "corridor", CELL.WALKABLE);
-  open((feature) => feature.kind === "place" && isGate(feature), CELL.GATE);
+  // In drawing order: an island of grass closes the walkway under it, and a path drawn later crosses the grass.
+  open((feature) => feature.kind === "corridor" || feature.kind === "ground", ({ kind }) => (kind === "corridor" ? CELL.WALKABLE : CELL.OUTSIDE));
+  open((feature) => feature.kind === "place" && isGate(feature), () => CELL.GATE);
 
   const block = (test, code) => {
     for (const { shape } of prepared.filter(({ feature }) => test(feature))) {
