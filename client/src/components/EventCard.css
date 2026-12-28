@@ -1,0 +1,34 @@
+.event-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 40px 24px; }
+
+.event-image { display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: 4px; background: var(--mist); object-fit: cover; }
+.event-poster { position: relative; display: flex; align-items: flex-end; overflow: hidden; padding: 16px; font-size: 1.75rem; font-weight: 750; font-stretch: 75%; line-height: 1; }
+.event-poster svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.event-poster > span { position: relative; }
+.event-poster.is-peacock { background: var(--peacock); color: var(--white); }
+.event-poster.is-rani { background: var(--rani); color: var(--white); }
+.event-poster.is-marigold { background: var(--marigold); color: var(--ink); }
+.event-loading { animation: event-loading 1.2s ease-in-out infinite alternate; }
+@keyframes event-loading { to { opacity: 0.45; } }
+
+.event-card { position: relative; }
+.event-card-date { margin-top: 14px; font-size: 1.375rem; font-weight: 700; font-stretch: 80%; line-height: 1.2; }
+.event-card h3 { margin: 2px 0 4px; font-size: 1.125rem; }
+.event-card h3 a { color: inherit; text-decoration: none; }
+.event-card h3 a::after { content: ""; position: absolute; inset: 0; } /* The whole card opens the event. */
+.event-card:hover h3 a { text-decoration: underline; }
+.event-card h3 a:focus-visible { outline: none; }
+.event-card:has(a:focus-visible) { outline: 3px solid var(--rani); outline-offset: 6px; }
+.event-card-place { color: var(--ink-soft); }
+
+.event-card.is-featured { display: grid; grid-template-columns: 3fr 2fr; gap: 24px clamp(24px, 4vw, 56px); align-items: center; margin-bottom: 48px; }
+.event-card.is-featured .event-image { aspect-ratio: 16 / 9; }
+.event-card.is-featured .event-card-date { margin: 0; font-size: 1.75rem; }
+.event-card.is-featured h3 { margin: 6px 0 10px; font-size: clamp(2rem, 4vw, 3rem); font-weight: 700; font-stretch: 80%; line-height: 1; }
+.event-card-about { display: -webkit-box; overflow: hidden; margin-top: 14px; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+
+@media (max-width: 720px) {
+  .event-grid { grid-template-columns: 1fr 1fr; gap: 28px 16px; }
+  .event-card.is-featured { grid-template-columns: 1fr; margin-bottom: 36px; }
+  .event-card-date { font-size: 1.1875rem; }
+  .event-poster { font-size: 1.375rem; }
+}

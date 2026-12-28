@@ -7,7 +7,7 @@ import FloorPlanEditor from "../features/map/editor/FloorPlanEditor";
 import PublishedMap from "../features/map/visitor/PublishedMap";
 import { fetchPublishedMap } from "../features/map/visitor/visitorApi";
 import { errorMessage } from "../features/map/editor/mapApi";
-import { escapeHtml } from "../features/map/shared/escapeHtml";
+import { markerIcon } from "../features/map/render/markerIcon";
 import { MapContainer, ImageOverlay, SVGOverlay, Marker, Popup, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
@@ -17,28 +17,28 @@ import "../components/VenueMap.css";
 const BG_SVG = (() => {
   const W = 800, H = 800, rw = 32;
   const xs = [0, 200, 400, 600, W];
-  let s = `<rect width="${W}" height="${H}" fill="#E35D50"/>`;
+  let s = `<rect width="${W}" height="${H}" fill="#dfeae8"/>`;
   for (let r = 0; r < xs.length - 1; r++) {
     for (let c = 0; c < xs.length - 1; c++) {
       const bx = xs[c] + rw, by = xs[r] + rw;
       const bw = xs[c+1] - xs[c] - rw*2, bh = xs[r+1] - xs[r] - rw*2;
       if (bw > 0 && bh > 0) {
-        s += `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="#DC5548" rx="12" />`;
+        s += `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="#cfdfdc" rx="12" />`;
       }
     }
   }
-  xs.forEach(x => s += `<rect x="${x}" y="0" width="${rw}" height="${H}" fill="#F07164"/>`);
-  xs.forEach(y => s += `<rect x="0" y="${y}" width="${W}" height="${rw}" fill="#F07164"/>`);
-  s += `<rect x="${W-rw}" y="0" width="${rw}" height="${H}" fill="#F07164"/>`;
-  s += `<rect x="0" y="${H-rw}" width="${W}" height="${rw}" fill="#F07164"/>`;
+  xs.forEach(x => s += `<rect x="${x}" y="0" width="${rw}" height="${H}" fill="#ffffff"/>`);
+  xs.forEach(y => s += `<rect x="0" y="${y}" width="${W}" height="${rw}" fill="#ffffff"/>`);
+  s += `<rect x="${W-rw}" y="0" width="${rw}" height="${H}" fill="#ffffff"/>`;
+  s += `<rect x="0" y="${H-rw}" width="${W}" height="${rw}" fill="#ffffff"/>`;
   const rng = (seed, mx) => (Math.sin(seed * 9.341) * 0.5 + 0.5) * mx;
   for (let i = 0; i < 90; i++) {
     const sx = rng(i*7+1,W), sy = rng(i*13+3,H);
     const onPath = xs.some(x => Math.abs(x + rw/2 - sx) < rw/2 + 8) || xs.some(y => Math.abs(y + rw/2 - sy) < rw/2 + 8);
     if (!onPath) {
-      s += `<ellipse cx="${sx}" cy="${sy+6}" rx="7" ry="3" fill="#B34237" opacity="0.6"/>`;
-      s += `<rect x="${sx-1.5}" y="${sy-4}" width="3" height="10" fill="#7A362F" rx="1"/>`;
-      s += `<path d="M${sx-7},${sy-1} Q${sx},${sy-16} ${sx+7},${sy-1} Z" fill="#CC4B40" />`;
+      s += `<ellipse cx="${sx}" cy="${sy+6}" rx="7" ry="3" fill="#9fb8b4" opacity="0.6"/>`;
+      s += `<rect x="${sx-1.5}" y="${sy-4}" width="3" height="10" fill="#6e8f8b" rx="1"/>`;
+      s += `<path d="M${sx-7},${sy-1} Q${sx},${sy-16} ${sx+7},${sy-1} Z" fill="#86ab9f" />`;
     }
   }
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">${s}</svg>`);
@@ -103,40 +103,10 @@ function LiveMapEditor({ eventId }) {
     return () => window.removeEventListener('resize', handleResize);
   }, [map]);
 
-  const getIcon = (type, name = "") => {
-    const c = {
-      stall:   { emoji: "🛍️", color: "#ffffff", labelColor: "#E35D50" },
-      stage:   { emoji: "🎤", color: "#FFEAA7", labelColor: "#FDCB6E" },
-      restroom:{ emoji: "🚻", color: "#55EFC4", labelColor: "#00B894" },
-      food:    { emoji: "🍔", color: "#FAB1A0", labelColor: "#E17055" },
-      entry:   { emoji: "🚪", color: "#E056FD", labelColor: "#BE2EDD" },
-      exit:    { emoji: "🏁", color: "#C8D6E5", labelColor: "#576574" },
-      help:    { emoji: "🧭", color: "#FEEAA7", labelColor: "#F39C12" },
-      pointer: { emoji: "📍", color: "#ffffff", labelColor: "#E35D50" },
-    }[type] || { emoji: "📍", color: "#ffffff", labelColor: "#E35D50" };
-    return L.divIcon({
-      className: "",
-      html: `
-        <div class="vm-marker-wrap">
-          ${name ? `<div class="vm-room-label" style="--label-color:${c.labelColor}">${escapeHtml(name)}</div>` : ""}
-          <div class="vm-iso-building">
-            <div class="vm-iso-roof" style="--bg:${c.color}">
-               <span class="vm-room-emoji">${c.emoji}</span>
-            </div>
-            <div class="vm-iso-face-front" style="--bg:${c.color}"></div>
-            <div class="vm-iso-face-side" style="--bg:${c.color}"></div>
-          </div>
-        </div>`,
-      iconSize: [80, 80],
-      iconAnchor: [40, 60],
-      popupAnchor: [0, -70],
-    });
-  };
-
   // ✅ save stall
   const addStall = async () => {
     if (!clickPos || !stallName.trim()) {
-      alert("Click map and enter name");
+      alert("Click a spot on the map and enter a name first.");
       return;
     }
 
@@ -157,7 +127,6 @@ function LiveMapEditor({ eventId }) {
 
       setStallName("");
       setClickPos(null);
-      alert("✅ Stall added successfully");
     } catch (err) {
       console.error("STALL SAVE ERROR:", err);
       alert(errorMessage(err, "Error saving stall"));
@@ -199,8 +168,8 @@ function LiveMapEditor({ eventId }) {
           <SVGOverlay bounds={mapBounds} attributes={{ style: "overflow:visible;pointer-events:none" }}>
             {clickPos && (
               <g>
-                <rect x={clickPos.x - 6} y={(100 - clickPos.y) - 6} width={12} height={12} fill="white" fillOpacity="0.4" rx="2" />
-                <rect x={clickPos.x - 8.5} y={(100 - clickPos.y) - 8.5} width={17} height={17} fill="none" stroke="white" strokeWidth="0.8" strokeDasharray="2,2"/>
+                <rect x={clickPos.x - 6} y={(100 - clickPos.y) - 6} width={12} height={12} fill="#ffb71b" fillOpacity="0.5" rx="2" />
+                <rect x={clickPos.x - 8.5} y={(100 - clickPos.y) - 8.5} width={17} height={17} fill="none" stroke="#c81d64" strokeWidth="0.8" strokeDasharray="2,2"/>
               </g>
             )}
           </SVGOverlay>
@@ -209,26 +178,11 @@ function LiveMapEditor({ eventId }) {
 
           {/* 🔴 saved markers */}
           {stalls.map((s, i) => (
-            <Marker key={i} position={[100 - s.y, s.x]} icon={getIcon(s.type, s.name)}>
+            <Marker key={i} position={[100 - s.y, s.x]} icon={markerIcon(s)}>
               <Popup autoPan={true} autoPanPadding={[20, 100]}>
-                <strong>{s.name}</strong> <br /> 
-                <span style={{ textTransform: "capitalize" }}>{s.type}</span>
-                <div style={{ marginTop: "10px", display: "flex", gap: "8px" }}>
-                  <button
-                    onClick={() => deleteStall(s._id, s.name)}
-                    style={{
-                      padding: "6px 12px",
-                      backgroundColor: "#ff6b6b",
-                      color: "white",
-                      border: "none",
-                      borderRadius: "4px",
-                      cursor: "pointer",
-                      fontSize: "12px",
-                      fontWeight: "bold",
-                    }}
-                  >
-                    ✕ Delete
-                  </button>
+                <strong>{s.name}</strong>
+                <div style={{ marginTop: 10 }}>
+                  <button type="button" className="btn is-small is-danger" onClick={() => deleteStall(s._id, s.name)}>Delete</button>
                 </div>
               </Popup>
             </Marker>
@@ -236,8 +190,8 @@ function LiveMapEditor({ eventId }) {
 
           {/* 🟢 temporary click marker */}
           {clickPos && (
-            <Marker position={[100 - clickPos.y, clickPos.x]} icon={getIcon("pointer")}>
-              <Popup autoPan={true} autoPanPadding={[20, 100]}>New Element Here</Popup>
+            <Marker position={[100 - clickPos.y, clickPos.x]} icon={markerIcon({ type: "other", active: true })}>
+              <Popup autoPan={true} autoPanPadding={[20, 100]}>New place</Popup>
             </Marker>
           )}
         </MapContainer>
@@ -245,10 +199,11 @@ function LiveMapEditor({ eventId }) {
 
       {/* 🎛️ SIDE PANEL */}
       <div className="map-sidebar">
-        <h3>Design Venue</h3>
+        <h3>Add a place</h3>
 
         <input
-          placeholder="Element Name"
+          placeholder="Name, such as Chai Point"
+          aria-label="Name"
           value={stallName}
           onChange={(e) => setStallName(e.target.value)}
           className="map-input"
@@ -258,6 +213,7 @@ function LiveMapEditor({ eventId }) {
           value={stallType}
           onChange={(e) => setStallType(e.target.value)}
           className="map-select"
+          aria-label="Type"
         >
           <option value="stall">🛍️ Stall</option>
           <option value="stage">🎤 Stage</option>
@@ -272,17 +228,13 @@ function LiveMapEditor({ eventId }) {
           onClick={addStall} 
           className="map-save-btn"
         >
-          Save to Map
+          Add to the map
         </button>
 
         {clickPos ? (
-          <div className="status-box status-success">
-            ✅ Highlighted location perfectly captured! Start typing the name and save this element.
-          </div>
+          <div className="status-box status-success">Spot chosen. Give it a name and add it.</div>
         ) : (
-          <div className="status-box status-info">
-            👉 Tap precisely where you want to drop a new venue element on your interactive canvas.
-          </div>
+          <div className="status-box">Click the map where the place should go.</div>
         )}
       </div>
     </div>
@@ -335,7 +287,7 @@ function AdminMapEditor() {
     <div className="map-editor-page">
       <div className="map-editor-bar">
         <button type="button" onClick={() => navigate(role === "admin" ? "/admin" : "/organizer")}>
-          ← Dashboard
+          Back to dashboard
         </button>
         <div className="map-editor-tabs" role="tablist" aria-label="Map editor">
           {TABS.map(({ key, label }) => (

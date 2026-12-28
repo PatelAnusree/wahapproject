@@ -1,0 +1,14 @@
+.auth { display: grid; flex: 1; grid-template-columns: 1fr 1fr; }
+.auth-form { width: 100%; max-width: calc(460px + 2 * var(--gutter)); margin: 0 auto; padding: 56px var(--gutter) 72px; }
+.auth-form h1 { font-size: clamp(2.25rem, 4vw, 3rem); }
+.auth-form > p { margin-top: 10px; color: var(--ink-soft); }
+.auth-form form, .auth-form > .notice, .auth-form > .row { margin-top: 28px; }
+.auth-form > .notice + form { margin-top: 20px; }
+.auth-form .auth-end { margin-top: 24px; }
+.auth-side { display: grid; align-content: center; padding: 40px clamp(24px, 4vw, 64px); background: var(--marigold); }
+
+@media (max-width: 900px) {
+  .auth { grid-template-columns: 1fr; }
+  .auth-side { display: none; }
+  .auth-form { padding-top: 36px; }
+}

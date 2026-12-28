@@ -36,7 +36,7 @@ const openAs = (role, path) => {
 
 test('shows the home page', async () => {
   openAs(null, '/');
-  expect(await screen.findByText(/no events matched/i)).toBeInTheDocument();
+  expect(await screen.findByText(/no events in Pune yet|no events yet/i)).toBeInTheDocument();
   expect(screen.getAllByText('WAHAP').length).toBeGreaterThan(0);
 });
 

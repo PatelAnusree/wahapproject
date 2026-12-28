@@ -1,413 +1,187 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import {
-  FaChevronLeft,
-  FaChevronRight,
-  FaMapMarkedAlt,
-  FaQrcode,
-  FaShieldAlt,
-  FaBolt,
-  FaRegCalendarAlt,
-  FaUsers,
-} from "react-icons/fa";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { FaChevronLeft, FaChevronRight } from "react-icons/fa";
 import axios from "axios";
 import API_URL from "../config";
-import { EVENT_TYPES, formatTypeLabel, normalizeType } from "../constants/eventTypes";
+import EventCard, { EventCardsLoading } from "../components/EventCard";
+import VenueDemo from "../components/VenueDemo";
+import { useAuth } from "../context/AuthContext";
+import { ALL_CITIES, CITIES, getCity, onCityChange, setCity } from "../constants/cities";
+import { formatTypeLabel, normalizeType } from "../constants/eventTypes";
 import { DEFAULT_HERO_BANNERS, fetchHeroBanners } from "../constants/heroBanners";
+import { byDate } from "../utils/events";
 import "./Home.css";
 
-const HOME_SECTION_PREVIEW_LIMIT = 10;
-const CITY_STORAGE_KEY = "wahap_selected_city";
+const SHOWN = 9;
 
-
-
-const formatEventDate = (startDate, endDate) => {
-  if (!startDate) return "TBA";
-  const start = new Date(startDate);
-  if (Number.isNaN(start.getTime())) return "TBA";
-
-  if (!endDate || startDate === endDate) {
-    // Single day event: "Sat, 11 Apr"
-    return start.toLocaleDateString("en-IN", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    });
-  }
-
-  const end = new Date(endDate);
-  if (Number.isNaN(end.getTime())) {
-    return start.toLocaleDateString("en-IN", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    });
-  }
-
-  if (start.getTime() === end.getTime()) {
-    // Single day event: "Sat, 11 Apr"
-    return start.toLocaleDateString("en-IN", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    });
-  }
-
-  // Multi-day event
-  const startMonth = start.getMonth();
-  const endMonth = end.getMonth();
-  const startYear = start.getFullYear();
-  const endYear = end.getFullYear();
-
-  if (startMonth === endMonth && startYear === endYear) {
-    // Same month: "10-11 Apr"
-    const monthStr = start.toLocaleDateString("en-IN", { month: "short" });
-    return `${start.getDate()}-${end.getDate()} ${monthStr}`;
-  } else {
-    // Different months: "10 Apr - 13 May"
-    const startStr = start.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-    const endStr = end.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-    return `${startStr} - ${endStr}`;
-  }
-};
-
-function Home() {
-  const [searchParams] = useSearchParams();
-  const [events, setEvents] = useState([]);
-  const [rowArrows, setRowArrows] = useState({});
-  const [heroBanners, setHeroBanners] = useState(DEFAULT_HERO_BANNERS);
-  const rowRefs = useRef({});
-  const [heroIndex, setHeroIndex] = useState(0);
-  const fetchEvents = useCallback(async () => {
-    try {
-      const activeCity = searchParams.get("city") || localStorage.getItem(CITY_STORAGE_KEY) || "";
-      const queryParams = new URLSearchParams();
-      if (activeCity && activeCity !== "All") {
-        queryParams.set("city", activeCity);
-      }
-
-      const res = await axios.get(
-        `${API_URL}/api/events${queryParams.toString() ? `?${queryParams.toString()}` : ""}`
-      );
-      setEvents(res.data);
-    } catch (err) {
-      console.error("Failed to fetch events:", err);
-    }
-  }, [searchParams]);
-
-  useEffect(() => {
-    fetchEvents();
-
-    const handleDataChanged = () => {
-      fetchEvents();
-    };
-
-    window.addEventListener("wahap_data_changed", handleDataChanged);
-    return () => window.removeEventListener("wahap_data_changed", handleDataChanged);
-  }, [fetchEvents]);
-
-  useEffect(() => {
-    const loadBanners = async () => {
-      try {
-        const apiBanners = await fetchHeroBanners();
-        setHeroBanners(apiBanners);
-      } catch (error) {
-        console.error("Failed to load hero banners:", error);
-        setHeroBanners(DEFAULT_HERO_BANNERS);
-      }
-    };
-
-    loadBanners();
-  }, []);
-
-
-  const formatImageUrl = (path) => {
-    if (!path) return "";
-    if (path.startsWith("http")) return path;
-    return `${API_URL}/${path.replace(/\\/g, "/")}`;
-  };
-
-  const rankedEvents = useMemo(() => {
-    return events
-      .sort((a, b) => {
-        const timeA = new Date(a.date || 0).getTime() || 0;
-        const timeB = new Date(b.date || 0).getTime() || 0;
-        if (timeA !== timeB) return timeA - timeB;
-        return (a.name || "").localeCompare(b.name || "");
-      });
-  }, [events]);
-
-  const groupedEvents = useMemo(() => {
-    const grouped = rankedEvents.reduce((acc, event) => {
-      const key = normalizeType(event.type || "") || "others";
-      if (!acc[key]) acc[key] = [];
-      acc[key].push(event);
-      return acc;
-    }, {});
-
-    const orderedFromMaster = EVENT_TYPES.map((typeItem) => typeItem.value).filter(
-      (key) => grouped[key]?.length
-    );
-
-    const dynamicKeys = Object.keys(grouped)
-      .filter((key) => !orderedFromMaster.includes(key))
-      .sort((a, b) => formatTypeLabel(a).localeCompare(formatTypeLabel(b)));
-
-    return [...orderedFromMaster, ...dynamicKeys].map((typeKey) => ({
-      typeKey,
-      label: formatTypeLabel(typeKey),
-      previewItems: grouped[typeKey].slice(0, HOME_SECTION_PREVIEW_LIMIT),
-    }));
-  }, [rankedEvents]);
-
-  const buildViewAllLink = useCallback(
-    (typeKey) => {
-      const query = new URLSearchParams();
-      query.set("type", typeKey);
-      return `/events?${query.toString()}`;
-    },
-    []
-  );
-
-  const updateArrowState = useCallback((typeKey) => {
-    const rowEl = rowRefs.current[typeKey];
-    if (!rowEl) return;
-
-    const maxLeft = rowEl.scrollWidth - rowEl.clientWidth;
-    const showLeft = rowEl.scrollLeft > 8;
-    const showRight = maxLeft - rowEl.scrollLeft > 8;
-
-    setRowArrows((prev) => {
-      const existing = prev[typeKey] || { showLeft: false, showRight: false };
-      if (existing.showLeft === showLeft && existing.showRight === showRight) {
-        return prev;
-      }
-
-      return {
-        ...prev,
-        [typeKey]: { showLeft, showRight },
-      };
-    });
-  }, []);
-
-  const scrollRowBy = useCallback(
-    (typeKey, direction) => {
-      const rowEl = rowRefs.current[typeKey];
-      if (!rowEl) return;
-
-      const cardWidth = rowEl.querySelector(".event-card-link")?.clientWidth || 220;
-      const step = Math.max(cardWidth * 2, 300);
-      rowEl.scrollBy({ left: direction * step, behavior: "smooth" });
-
-      window.setTimeout(() => updateArrowState(typeKey), 340);
-    },
-    [updateArrowState]
-  );
-
-  useEffect(() => {
-    groupedEvents.forEach((group) => updateArrowState(group.typeKey));
-
-    const handleResize = () => {
-      groupedEvents.forEach((group) => updateArrowState(group.typeKey));
-    };
-
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, [groupedEvents, updateArrowState]);
-
-  useEffect(() => {
-    if (heroBanners.length <= 1) return;
-    const timer = setInterval(() => {
-      setHeroIndex((prev) => (prev + 1) % heroBanners.length);
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [heroBanners.length]);
+function Hero() {
+  const navigate = useNavigate();
+  const [search, setSearch] = useState("");
+  const [city, setChosenCity] = useState(getCity);
+  useEffect(() => onCityChange(() => setChosenCity(getCity())), []);
+  const cities = [...new Set([ALL_CITIES, ...CITIES, city])];
 
   return (
-    <div className="home-page">
-
-
-      {/* BANNERS */}
-      <section className="hero-banner-section">
-        <div className="hero-inner">
-          <div className="carousel-container">
-            <div className="carousel-track" style={{ transform: `translateX(-${heroIndex * 100}%)` }}>
-              {heroBanners.map((banner, idx) => (
-                <div key={banner._id || banner.id || idx} className="carousel-item">
-                  <img src={banner.image} alt={banner.alt || "Event Banner"} className="hero-img" />
-                </div>
-              ))}
-            </div>
-
-            {heroBanners.length > 1 && (
-              <>
-                <button
-                  className="carousel-btn prev"
-                  onClick={() => setHeroIndex((heroIndex - 1 + heroBanners.length) % heroBanners.length)}
-                  aria-label="Previous Banner"
-                >
-                  <FaChevronLeft />
-                </button>
-                <button
-                  className="carousel-btn next"
-                  onClick={() => setHeroIndex((heroIndex + 1) % heroBanners.length)}
-                  aria-label="Next Banner"
-                >
-                  <FaChevronRight />
-                </button>
-
-                <div className="carousel-pagination">
-                  {heroBanners.map((_, idx) => (
-                    <button
-                      key={idx}
-                      className={`nav-dot ${heroIndex === idx ? 'active' : ''}`}
-                      onClick={() => setHeroIndex(idx)}
-                      aria-label={`Go to slide ${idx + 1}`}
-                    />
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
+    <section className="hero">
+      <div className="hero-inner">
+        <div>
+          <h1>Find the event. Then find your way around it.</h1>
+          <p>Browse events across India. Once you are there, WAHAP draws the way to any stall, stage or restroom.</p>
+          <form
+            className="hero-search"
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setCity(city);
+              navigate(`/events${search.trim() ? `?query=${encodeURIComponent(search.trim())}` : ""}`);
+            }}
+          >
+            <label className="field">
+              <span>What</span>
+              <input className="input" type="search" placeholder="Name, type or venue" value={search} onChange={(e) => setSearch(e.target.value)} />
+            </label>
+            <label className="field">
+              <span>Where</span>
+              <select className="input" value={city} onChange={(e) => setChosenCity(e.target.value)}>
+                {cities.map((name) => <option key={name} value={name}>{name === ALL_CITIES ? "All cities" : name}</option>)}
+              </select>
+            </label>
+            <button type="submit" className="btn is-primary">Find events</button>
+          </form>
         </div>
-      </section>
+        <VenueDemo />
+      </div>
+    </section>
+  );
+}
 
+/** The pictures admins choose on the Banners page. */
+function Banners() {
+  const [banners, setBanners] = useState(DEFAULT_HERO_BANNERS);
+  const [index, setIndex] = useState(0);
 
+  useEffect(() => {
+    fetchHeroBanners().then(
+      (list) => {
+        setBanners(list);
+        setIndex(0);
+      },
+      () => {}
+    );
+  }, []);
 
-
-     
-
-      {groupedEvents.length === 0 ? (
-        <div className="empty-results">
-          <h3>No events matched your search.</h3>
-          <p>Try another keyword, choose a different city, or clear the query.</p>
+  const step = (by) => setIndex((index + by + banners.length) % banners.length);
+  const banner = banners[index];
+  if (!banner) return null;
+  return (
+    <section className="banners" aria-label="Featured">
+      <img src={banner.image} alt={banner.alt} />
+      {banners.length > 1 && (
+        <div className="banners-controls">
+          <button type="button" aria-label="Previous picture" onClick={() => step(-1)}><FaChevronLeft /></button>
+          <span aria-live="polite">{index + 1} of {banners.length}</span>
+          <button type="button" aria-label="Next picture" onClick={() => step(1)}><FaChevronRight /></button>
         </div>
-      ) : (
-        groupedEvents.map((group) => (
-          <section className="type-section" key={group.typeKey}>
-            <div className="type-row-head">
-              <h3>{group.label}</h3>
-              <Link to={buildViewAllLink(group.typeKey)} className="view-all-link">
-                View all
-              </Link>
-            </div>
-
-            <div className="event-row-shell">
-              {rowArrows[group.typeKey]?.showLeft && (
-                <button
-                  type="button"
-                  className="row-arrow left"
-                  aria-label={`Scroll ${group.label} left`}
-                  onClick={() => scrollRowBy(group.typeKey, -1)}
-                >
-                  <FaChevronLeft />
-                </button>
-              )}
-
-              <div
-                className="event-row"
-                ref={(el) => {
-                  rowRefs.current[group.typeKey] = el;
-                }}
-                onScroll={() => updateArrowState(group.typeKey)}
-              >
-                {group.previewItems.map((event) => (
-                  <Link to={`/event/${event._id}`} key={event._id} className="event-card-link">
-                    <article className="event-card">
-                      <div className="event-poster-wrap">
-                        <img
-                          src={formatImageUrl(event.eventImage || event.bannerImage || event.venueLayoutImage)}
-                          className="event-poster"
-                          alt={event.name || event.title}
-                        />
-                        <div className="event-bottom-strip">{formatEventDate(event.date, event.endDate)}</div>
-                      </div>
-                      <div className="event-caption">
-                        <h4>{event.name || event.title}</h4>
-                        <p>{formatTypeLabel(event.type)}</p>
-                      </div>
-                    </article>
-                  </Link>
-                ))}
-              </div>
-
-              {rowArrows[group.typeKey]?.showRight && (
-                <button
-                  type="button"
-                  className="row-arrow right"
-                  aria-label={`Scroll ${group.label} right`}
-                  onClick={() => scrollRowBy(group.typeKey, 1)}
-                >
-                  <FaChevronRight />
-                </button>
-              )}
-            </div>
-          </section>
-        ))
       )}
+    </section>
+  );
+}
 
+function Home() {
+  const { role } = useAuth();
+  const [events, setEvents] = useState([]);
+  const [status, setStatus] = useState("loading");
+  const [city, setShownCity] = useState(getCity);
+  const [type, setType] = useState("");
 
-      {/* ===== WHY WAHAP — GLASS FEATURE CARDS ===== */}
-      <section className="why-section">
-        <div className="why-header">
-          <span className="why-badge">Why choose us</span>
-          <h2 className="why-title">Everything you need for<br />an unforgettable experience</h2>
-          <p className="why-subtitle">WAHAP brings curated events, venue maps, and QR entry — all in one place.</p>
+  const load = useCallback(async () => {
+    try {
+      const { data } = await axios.get(`${API_URL}/api/events${city === ALL_CITIES ? "" : `?city=${encodeURIComponent(city)}`}`);
+      setEvents([...data].sort(byDate));
+      setStatus("ready");
+    } catch (err) {
+      console.error("Failed to load events:", err);
+      setStatus("error");
+    }
+  }, [city]);
+
+  useEffect(() => onCityChange(() => setShownCity(getCity())), []);
+  useEffect(() => {
+    setStatus("loading");
+    setType("");
+    load();
+    window.addEventListener("wahap_data_changed", load);
+    return () => window.removeEventListener("wahap_data_changed", load);
+  }, [load]);
+
+  const types = useMemo(() => [...new Set(events.map((event) => normalizeType(event.type)).filter(Boolean))], [events]);
+  const shown = events.filter((event) => !type || normalizeType(event.type) === type);
+  const [next, ...others] = shown;
+  const inCity = city === ALL_CITIES ? "" : ` in ${city}`;
+
+  return (
+    <main>
+      <Hero />
+
+      <section className="page">
+        <div className="page-head">
+          <h2>Coming up{inCity}</h2>
+          <Link to={`/events${type ? `?type=${type}` : ""}`}>See all events</Link>
         </div>
 
-        <div className="why-grid">
-          <div className="glass-card">
-            <div className="glass-card-icon" style={{ background: 'linear-gradient(135deg,#ff0844,#ff4b2b)' }}>
-              <FaRegCalendarAlt />
-            </div>
-            <h3>Curated Events</h3>
-            <p>Handpicked concerts, festivals, workshops, and more from top organizers.</p>
+        {types.length > 1 && (
+          <div className="row home-types" role="group" aria-label="Show one type of event">
+            <button type="button" className="chip" aria-pressed={!type} onClick={() => setType("")}>Everything</button>
+            {types.map((value) => (
+              <button key={value} type="button" className="chip" aria-pressed={type === value} onClick={() => setType(value)}>{formatTypeLabel(value)}</button>
+            ))}
           </div>
+        )}
 
-          <div className="glass-card glass-card--accent">
-            <div className="glass-card-icon" style={{ background: 'linear-gradient(135deg,#7c3aed,#a855f7)' }}>
-              <FaMapMarkedAlt />
-            </div>
-            <h3>Venue Maps</h3>
-            <p>Navigate venues with interactive stall maps and find your way around.</p>
+        {status === "loading" && <EventCardsLoading />}
+        {status === "error" && (
+          <div className="empty" role="alert">
+            <h3>Events could not be loaded</h3>
+            <p>Check your connection, then try again.</p>
+            <button type="button" className="btn is-primary" onClick={() => { setStatus("loading"); load(); }}>Try again</button>
           </div>
-
-          <div className="glass-card">
-            <div className="glass-card-icon" style={{ background: 'linear-gradient(135deg,#0ea5e9,#38bdf8)' }}>
-              <FaQrcode />
-            </div>
-            <h3>QR-Based Entry</h3>
-            <p>Enter events with a unique QR code — fast, secure, and paperless.</p>
+        )}
+        {status === "ready" && !next && (
+          <div className="empty">
+            <h3>No events{inCity} yet</h3>
+            <p>{inCity ? "Look at what is on in other cities, or check back soon." : "New events appear here as soon as they are approved."}</p>
+            {inCity && <button type="button" className="btn is-primary" onClick={() => setCity(ALL_CITIES)}>Show all cities</button>}
           </div>
-
-          <div className="glass-card">
-            <div className="glass-card-icon" style={{ background: 'linear-gradient(135deg,#f59e0b,#fbbf24)' }}>
-              <FaBolt />
-            </div>
-            <h3>Instant Discovery</h3>
-            <p>Search by city, type, or date and find the perfect event in seconds.</p>
-          </div>
-
-          <div className="glass-card glass-card--accent">
-            <div className="glass-card-icon" style={{ background: 'linear-gradient(135deg,#10b981,#34d399)' }}>
-              <FaShieldAlt />
-            </div>
-            <h3>Verified &amp; Secure</h3>
-            <p>Every event is reviewed so you only attend legit, quality experiences.</p>
-          </div>
-
-          <div className="glass-card">
-            <div className="glass-card-icon" style={{ background: 'linear-gradient(135deg,#ec4899,#f472b6)' }}>
-              <FaUsers />
-            </div>
-            <h3>Community-Driven</h3>
-            <p>Join event-lovers who trust WAHAP for their plans every week.</p>
-          </div>
-        </div>
+        )}
+        {status === "ready" && next && (
+          <>
+            <EventCard event={next} featured />
+            {others.length > 0 && <div className="event-grid">{others.slice(0, SHOWN - 1).map((event) => <EventCard key={event._id} event={event} />)}</div>}
+          </>
+        )}
       </section>
 
+      <Banners />
 
-    </div>
+      <section className="page">
+        <h2>On the day</h2>
+        <ol className="home-steps">
+          <li><h3>Scan the event’s QR code</h3><p>It opens the event on your phone. You can also find it by name.</p></li>
+          <li><h3>Say where you want to go</h3><p>Search the venue map for a stall, food, restrooms or the exit.</p></li>
+          <li><h3>Follow the line</h3><p>See the way there with step-by-step directions, then leave a comment for the next visitor.</p></li>
+        </ol>
+      </section>
+
+      {role !== "admin" && (
+        <section className="home-organize">
+          <div>
+            <h2>Running an event?</h2>
+            <p>Upload your floor plan, trace the stalls and walkways, and publish a map your visitors can follow.</p>
+          </div>
+          <Link className="btn" to={role === "organizer" ? "/organizer/create" : "/become-organizer"}>{role === "organizer" ? "Create an event" : "Become an organizer"}</Link>
+        </section>
+      )}
+    </main>
   );
 }
 

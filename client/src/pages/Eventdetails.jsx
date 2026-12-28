@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
-import { FaArrowLeft, FaCalendarAlt, FaUsers, FaGlobe, FaMapMarkerAlt, FaTag, FaQrcode, FaMap, FaSignInAlt } from "react-icons/fa";
-import { MdLocalOffer } from "react-icons/md";
+import { FaArrowLeft, FaExpand, FaMapMarkedAlt, FaQrcode } from "react-icons/fa";
 import { QRCodeCanvas } from "qrcode.react";
+import EventImage from "../components/EventImage";
 import VenueMap from "../components/VenueMap";
 import { authHeaders, useAuth } from "../context/AuthContext";
+import { formatTypeLabel } from "../constants/eventTypes";
+import { ageLabel, longDate } from "../utils/events";
 import API_URL from "../config";
 import "./Eventdetails.css";
 
@@ -14,255 +16,114 @@ function EventDetails() {
   const navigate = useNavigate();
   const { isLoggedIn } = useAuth();
   const [event, setEvent] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [expanded, setExpanded] = useState(false);
+  const [status, setStatus] = useState("loading");
   const [showQR, setShowQR] = useState(false);
-  const [currentImgIndex, setCurrentImgIndex] = useState(0);
 
   useEffect(() => {
-    const fetchEvent = async () => {
-      try {
-        const res = await axios.get(`${API_URL}/api/events/${id}`, { headers: authHeaders() });
-        setEvent(res.data);
-      } catch (err) {
-        console.error("Failed to fetch event:", err);
-        setEvent(null);
-      } finally {
-        setLoading(false);
+    let current = true;
+    setStatus("loading");
+    axios.get(`${API_URL}/api/events/${id}`, { headers: authHeaders() }).then(
+      ({ data }) => {
+        if (!current) return;
+        setEvent(data);
+        setStatus("ready");
+      },
+      (err) => {
+        if (!current) return;
+        console.error("Failed to load the event:", err);
+        setStatus([400, 404].includes(err.response?.status) ? "missing" : "error");
       }
+    );
+    return () => {
+      current = false;
     };
-    fetchEvent();
   }, [id]);
 
-  const formatImageUrl = (path) => {
-    if (!path) return "";
-    if (path.startsWith("http")) return path;
-    return `${API_URL}/${path.replace(/\\/g, "/")}`;
-  };
+  if (status === "loading") return <main className="loading" role="status">Loading event…</main>;
+  if (status !== "ready") {
+    return (
+      <main className="page">
+        <div className="empty" role="alert">
+          <h1>{status === "missing" ? "This event was not found" : "The event could not be loaded"}</h1>
+          <p>{status === "missing" ? "It may have ended or been removed." : "Check your connection, then open this page again."}</p>
+          <Link className="btn is-primary" to="/events">See all events</Link>
+        </div>
+      </main>
+    );
+  }
 
-  const formatEventDate = (startDate, endDate) => {
-    if (!startDate) return "TBA";
-    const start = new Date(startDate);
-    if (Number.isNaN(start.getTime())) return "TBA";
-
-    if (!endDate || startDate === endDate) {
-      // Single day event: "Sat, 11 Apr"
-      return start.toLocaleDateString("en-IN", {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-      });
-    }
-
-    const end = new Date(endDate);
-    if (Number.isNaN(end.getTime())) {
-      return start.toLocaleDateString("en-IN", {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-      });
-    }
-
-    if (start.getTime() === end.getTime()) {
-      // Single day event: "Sat, 11 Apr"
-      return start.toLocaleDateString("en-IN", {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-      });
-    }
-
-    // Multi-day event
-    const startMonth = start.getMonth();
-    const endMonth = end.getMonth();
-    const startYear = start.getFullYear();
-    const endYear = end.getFullYear();
-
-    if (startMonth === endMonth && startYear === endYear) {
-      // Same month: "10-11 Apr"
-      const monthStr = start.toLocaleDateString("en-IN", { month: "short" });
-      return `${start.getDate()}-${end.getDate()} ${monthStr}`;
-    } else {
-      // Different months: "10 Apr - 13 May"
-      const startStr = start.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-      const endStr = end.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-      return `${startStr} - ${endStr}`;
-    }
-  };
-
-  const images = event?.eventImages?.length > 0
-    ? event.eventImages.map(formatImageUrl)
-    : event ? [formatImageUrl(event.bannerImage || event.eventImage || "")].filter(Boolean) : [];
-
-  useEffect(() => {
-    if (images.length <= 1) return;
-    const timer = setInterval(() => setCurrentImgIndex((prev) => (prev + 1) % images.length), 5000);
-    return () => clearInterval(timer);
-  }, [images.length]);
-
-  if (loading) return <div className="event-details-page"><div className="loading">✨ Crafting Preview...</div></div>;
-  if (!event) return <div className="event-details-page"><div className="error"><h2>Event Not Found</h2><Link to="/">Back to Home</Link></div></div>;
-
-  const description = event.aboutEvent || "Join us for this spectacular event! Details coming soon.";
-  const isLongDescription = description.length > 250;
+  // Sign-in brings people back here afterwards.
+  const comeBack = () => sessionStorage.setItem("pendingMapRedirect", id);
+  const facts = [
+    ["Type", formatTypeLabel(event.type)],
+    ["Entry", event.ticketType],
+    ["Duration", event.duration],
+    ["Ages", ageLabel(event.ageLimit)],
+    ["Language", event.language],
+  ].filter(([, value]) => value);
 
   return (
-    <div className="event-details-page">
-      {/* Back Button */}
-      <button onClick={() => navigate(-1)} className="back-button">
-        <FaArrowLeft /> Back
+    <main className="page event-page">
+      <button type="button" className="back-link" onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/events"))}>
+        <FaArrowLeft aria-hidden="true" /> Back
       </button>
 
-      {/* Main Layout: Image + Details Card */}
-      <div className="details-container">
-        {/* Left: Event Banner */}
-        <div className="event-banner-section">
-          <div className="event-banner-carousel">
-            <div className="carousel-inner" style={{ transform: `translateX(-${currentImgIndex * 100}%)` }}>
-              {images.map((img, index) => (
-                <div key={index} className="carousel-slide">
-                  <img src={img} alt={`${event.name} slide ${index + 1}`} className="carousel-img" />
-                </div>
-              ))}
-            </div>
-            {images.length > 1 && (
-              <>
-                <button className="carousel-control prev" onClick={() => setCurrentImgIndex((currentImgIndex - 1 + images.length) % images.length)}><FaArrowLeft /></button>
-                <button className="carousel-control next" onClick={() => setCurrentImgIndex((currentImgIndex + 1) % images.length)}><FaArrowLeft style={{ transform: 'rotate(180deg)' }} /></button>
-                <div className="carousel-dots">
-                  {images.map((_, index) => (
-                    <div key={index} className={`dot ${currentImgIndex === index ? "active" : ""}`} onClick={() => setCurrentImgIndex(index)}></div>
-                  ))}
-                </div>
-              </>
-            )}
+      <div className="event-top">
+        <div>
+          <p className="event-date">{longDate(event)}</p>
+          <h1>{event.name}</h1>
+          <p className="event-place">{[event.address, event.city].filter(Boolean).join(", ")}</p>
+          <div className="row">
+            <a className="btn is-primary" href="#venue-map"><FaMapMarkedAlt aria-hidden="true" /> See the venue map</a>
+            <button type="button" className="btn" aria-expanded={showQR} onClick={() => setShowQR(!showQR)}><FaQrcode aria-hidden="true" /> {showQR ? "Hide QR code" : "Show QR code"}</button>
           </div>
-
-          {/* Tags below image */}
-          <div className="event-tags">
-            <span className="tag">{event.type || "Special Event"}</span>
-            {event.city && <span className="tag">{event.city}</span>}
-          </div>
-        </div>
-
-        {/* Right: Title + Details Card */}
-        <div className="details-card-section">
-          {/* Event Title (No Box) */}
-          <h1 className="event-title-clean">{event.name}</h1>
-
-          {/* Compact Details Card */}
-          <div className="details-card">
-            <div className="details-rows">
-              <div className="detail-row">
-                <FaCalendarAlt className="row-icon" />
-                <div className="row-content">
-                  <small className="row-label">DATE</small>
-                  <span className="row-value">{formatEventDate(event.date, event.endDate)}</span>
-                </div>
-              </div>
-
-              <div className="detail-row">
-                <FaTag className="row-icon" />
-                <div className="row-content">
-                  <small className="row-label">DURATION</small>
-                  <span className="row-value">{event.duration || "1h 30m"}</span>
-                </div>
-              </div>
-
-              <div className="detail-row">
-                <FaUsers className="row-icon" />
-                <div className="row-content">
-                  <small className="row-label">AGE LIMIT</small>
-                  <span className="row-value">{event.ageLimit ? `${event.ageLimit}+` : "All Ages"}</span>
-                </div>
-              </div>
-
-              <div className="detail-row">
-                <FaGlobe className="row-icon" />
-                <div className="row-content">
-                  <small className="row-label">LANGUAGE</small>
-                  <span className="row-value">{event.language || "English / Local"}</span>
-                </div>
-              </div>
-
-              <div className="detail-row">
-                <MdLocalOffer className="row-icon" />
-                <div className="row-content">
-                  <small className="row-label">TYPE</small>
-                  <span className="row-value">{event.type || "N/A"}</span>
-                </div>
-              </div>
-
-              <div className="detail-row">
-                <FaMapMarkerAlt className="row-icon" />
-                <div className="row-content">
-                  <small className="row-label">LOCATION</small>
-                  <span className="row-value">{event.city}</span>
-                  {event.address && <p className="location-address">{event.address}</p>}
-                </div>
-              </div>
-            </div>
-
-            {/* QR Code Section (Minimal) */}
-            <div className="qr-section">
+          {showQR && (
+            <div className="event-qr">
               {isLoggedIn ? (
                 <>
-                  <button onClick={() => setShowQR(!showQR)} className="qr-button">
-                    <FaQrcode /> {showQR ? "Hide QR" : "Entry QR"}
-                  </button>
-                  {showQR && (
-                    <div className="qr-display">
-                      <QRCodeCanvas value={id} size={120} level="H" includeMargin={true} />
-                    </div>
-                  )}
+                  <QRCodeCanvas value={id} size={148} level="H" marginSize={2} />
+                  <p>Scan this with “Scan QR” in WAHAP to open this event and its map on another phone.</p>
                 </>
               ) : (
-                <div className="qr-signin">
-                  <FaSignInAlt className="icon-qr" />
-                  <Link to="/signin">Sign in for QR</Link>
-                </div>
+                <p><Link to="/signin" onClick={comeBack}>Sign in</Link> to see this event’s QR code.</p>
               )}
             </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="details-bottom-section">
-        <div className="about-block">
-          <h3 className="block-title">About the Event</h3>
-          <div className={`about-para ${expanded ? "expanded" : ""}`}>
-            {description.split('\n').map((para, i) => <p key={i}>{para}</p>)}
-          </div>
-          {isLongDescription && (
-            <button className="read-more" onClick={() => setExpanded(!expanded)}>
-              {expanded ? "Read Less" : "Read More"}
-            </button>
           )}
         </div>
-
-        <div className="interactive-map-block">
-          <div className="block-header">
-            <div>
-              <h3 className="block-title">Interactive Venue Map</h3>
-              <p className="block-sub">Locate stalls, stages, and facilities in real-time.</p>
-            </div>
-            {isLoggedIn && (
-              <button className="expand-map-btn" onClick={() => navigate(`/event/${id}/map`)}>Go Full Screen</button>
-            )}
-          </div>
-          <div className="map-embed-frame">
-            {isLoggedIn ? (
-              <VenueMap eventId={id} />
-            ) : (
-              <div className="map-lock-overlay">
-                <FaMap className="lock-icon" />
-                <p><Link to="/signin">Sign in</Link> to interact with the venue map</p>
-              </div>
-            )}
-          </div>
-        </div>
+        <EventImage event={event} paths={[event.bannerImage, event.eventImage]} alt={event.name} />
       </div>
-    </div>
+
+      <dl className="event-facts">
+        {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      </dl>
+
+      <section className="event-about">
+        <h2>About this event</h2>
+        <p>{event.aboutEvent || "The organizer has not added a description yet."}</p>
+      </section>
+
+      <section id="venue-map">
+        <div className="page-head">
+          <div>
+            <h2>Venue map</h2>
+            <p>Pick any place to see what it is, read comments and get walking directions.</p>
+          </div>
+          {isLoggedIn && <Link className="btn is-small" to={`/event/${id}/map`}><FaExpand aria-hidden="true" /> Full screen</Link>}
+        </div>
+        {isLoggedIn ? (
+          <div className="event-map"><VenueMap eventId={id} /></div>
+        ) : (
+          <div className="empty">
+            <h3>Sign in to use the map</h3>
+            <p>It is free, and it lets you leave comments for other visitors.</p>
+            <div className="row">
+              <Link className="btn is-primary" to="/signin" onClick={comeBack}>Sign in</Link>
+              <Link className="btn" to="/signup" onClick={comeBack}>Create an account</Link>
+            </div>
+          </div>
+        )}
+      </section>
+    </main>
   );
 }
 

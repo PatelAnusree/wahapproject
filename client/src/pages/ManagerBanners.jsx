@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import axios from "axios";
 import API_URL from "../config";
 import {
@@ -15,7 +14,7 @@ import "./ManagerBanners.css";
 const getApiErrorMessage = (error, fallback) => {
   const serverMessage = error?.response?.data?.message || error?.response?.data?.error;
   if (serverMessage) return serverMessage;
-  if (error?.code === "ERR_NETWORK") return "Cannot reach server. Please start backend on port 5000.";
+  if (error?.code === "ERR_NETWORK") return "The server cannot be reached. Try again in a minute.";
   return fallback;
 };
 
@@ -82,7 +81,7 @@ function ManagerBanners() {
     try {
       const online = await checkServer();
       if (!online) {
-        showMessage("Cannot reach server. Start backend and try again.");
+        showMessage("The server cannot be reached. Try again in a minute.");
         return;
       }
 
@@ -140,62 +139,48 @@ function ManagerBanners() {
   };
 
   return (
-    <div className="manager-page">
-      <div className="manager-head">
-        <h1>Website Hero Banner Manager</h1>
-        <Link to="/" className="manager-back-link">Back to Home</Link>
+    <main className="page">
+      <div className="page-head">
+        <div>
+          <h1>Banners</h1>
+          <p>These pictures appear on the home page, below the upcoming events. Pictures for one event belong on that event.</p>
+        </div>
+        <button type="button" className="btn is-small" onClick={handleReset} disabled={!canReset}>Use the default banners</button>
       </div>
 
-      <p className="manager-note">
-        Use this page for website-level banner images (top hero section). Event organizers should only add event-specific posters in event creation.
-      </p>
+      {!serverOnline && !loading && <p className="notice is-error" role="alert">The server cannot be reached, so changes cannot be saved right now.</p>}
 
-      {!serverOnline && !loading && (
-        <p className="manager-note" style={{ color: "#b91c1c", fontWeight: 600 }}>
-          Server is offline. Start backend using: npm start (inside server folder)
-        </p>
-      )}
-
-      <form className="manager-form" onSubmit={handleAdd}>
-        <input
-          value={image}
-          onChange={(e) => setImage(e.target.value)}
-          placeholder="Banner image URL"
-          required
-        />
-        <input
-          value={alt}
-          onChange={(e) => setAlt(e.target.value)}
-          placeholder="Short alt text (optional)"
-        />
-        <button type="submit">Add Banner</button>
+      <form className="banner-form" onSubmit={handleAdd}>
+        <label className="field">
+          <span>Link to the picture</span>
+          <input className="input" type="url" value={image} onChange={(e) => setImage(e.target.value)} placeholder="https://" required />
+        </label>
+        <label className="field">
+          <span>What it shows</span>
+          <input className="input" value={alt} onChange={(e) => setAlt(e.target.value)} placeholder="Read aloud to people who cannot see it" />
+        </label>
+        <button type="submit" className="btn is-primary">Add banner</button>
       </form>
 
-      {message && <p className="manager-message">{message}</p>}
+      {message && <p className="notice" role="status">{message}</p>}
+      {loading && <p className="loading" role="status">Loading banners…</p>}
 
-      <div className="manager-list">
-        {loading && <p className="manager-note">Loading banners...</p>}
-
-        {!loading && banners.map((item, idx) => (
-          <article key={item._id || item.id} className="manager-card">
-            <img src={item.image} alt={item.alt} />
-            <div className="manager-card-body">
-              <h3>Banner {idx + 1}</h3>
+      {!loading && (
+        <ol className="banner-list">
+          {banners.map((item, idx) => (
+            <li key={item._id || item.id}>
+              <img src={item.image} alt={item.alt} />
               <p>{item.alt}</p>
-              <div className="manager-actions">
-                <button type="button" onClick={() => moveItem(idx, -1)} disabled={idx === 0 || !item._id}>Move Up</button>
-                <button type="button" onClick={() => moveItem(idx, 1)} disabled={idx === banners.length - 1 || !item._id}>Move Down</button>
-                <button type="button" className="danger" onClick={() => handleDelete(item._id)} disabled={!item._id}>Delete</button>
+              <div className="row">
+                <button type="button" className="btn is-small" onClick={() => moveItem(idx, -1)} disabled={idx === 0 || !item._id}>Move up</button>
+                <button type="button" className="btn is-small" onClick={() => moveItem(idx, 1)} disabled={idx === banners.length - 1 || !item._id}>Move down</button>
+                <button type="button" className="btn is-small is-danger" onClick={() => handleDelete(item._id)} disabled={!item._id}>Remove</button>
               </div>
-            </div>
-          </article>
-        ))}
-      </div>
-
-      <div className="manager-footer-actions">
-        <button type="button" onClick={handleReset} disabled={!canReset}>Reset to Default</button>
-      </div>
-    </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </main>
   );
 }
 

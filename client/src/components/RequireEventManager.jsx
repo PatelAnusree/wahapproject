@@ -31,13 +31,15 @@ function RequireEventManager({ children }) {
   }, [target, role, user?.id]);
 
   if (access === "allowed") return children;
-  if (access === "checking") return <div style={{ padding: 60, textAlign: "center" }}>Loading event…</div>;
+  if (access === "checking") return <main className="loading" role="status">Loading event…</main>;
   return (
-    <div role="alert" style={{ padding: "80px 20px", textAlign: "center" }}>
-      <h2>{access === "denied" ? "This is not your event" : "Could not load the event"}</h2>
-      <p>{access === "denied" ? "You can only change events that you created." : "Check your connection and try again."}</p>
-      <Link to="/organizer">Go to my events</Link>
-    </div>
+    <main className="page">
+      <div className="empty" role="alert">
+        <h1>{access === "denied" ? "This is not your event" : "Could not load the event"}</h1>
+        <p>{access === "denied" ? "You can only change events that you created." : "Check your connection and try again."}</p>
+        <Link className="btn is-primary" to="/organizer">Go to my events</Link>
+      </div>
+    </main>
   );
 }
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import "./QrScanner.css";
 
@@ -13,7 +13,7 @@ function QrScanner() {
   const navigate = useNavigate();
   const { isLoggedIn } = useAuth();
 
-  const [status, setStatus] = useState("Initializing scanner...");
+  const [status, setStatus] = useState("Starting the camera…");
   const [error, setError] = useState("");
 
   const stopScanner = useCallback(() => {
@@ -44,7 +44,7 @@ function QrScanner() {
     if (!file) return;
 
     setError("");
-    setStatus("Processing image...");
+    setStatus("Reading the photo…");
 
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -64,12 +64,12 @@ function QrScanner() {
         if (code) {
           handleScanSuccess(code.data);
         } else {
-          setError("No QR code found in this image. Please try a clearer picture.");
+          setError("No QR code was found in this photo. Try a clearer one.");
           setStatus("Scan failed.");
         }
       };
       img.onerror = () => {
-        setError("Error loading image file.");
+        setError("This photo could not be opened. Try another one.");
         setStatus("Error.");
       };
       img.src = e.target.result;
@@ -80,7 +80,7 @@ function QrScanner() {
   const startScanner = useCallback(async () => {
     stopScanner();
     setError("");
-    setStatus("Requesting camera permission...");
+    setStatus("Allow the camera when your browser asks.");
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -97,7 +97,7 @@ function QrScanner() {
 
       if ("BarcodeDetector" in window) {
         detectorRef.current = new window.BarcodeDetector({ formats: ["qr_code"] });
-        setStatus("Scanner ready. Point your camera at a QR code.");
+        setStatus("Looking for a code…");
 
         intervalRef.current = setInterval(async () => {
           if (!videoRef.current || !canvasRef.current || !detectorRef.current) return;
@@ -118,7 +118,7 @@ function QrScanner() {
           }
         }, 300);
       } else {
-        setStatus("Scanner running (jsQR mode). Point your camera at a QR code.");
+        setStatus("Looking for a code…");
         
         intervalRef.current = setInterval(() => {
           if (!videoRef.current || !canvasRef.current) return;
@@ -143,7 +143,7 @@ function QrScanner() {
         }, 300);
       }
     } catch (scanError) {
-      setError("Unable to open the camera. Please allow camera permission and try again.");
+      setError("The camera could not be opened. Allow it in your browser settings and restart it, or use a photo.");
       setStatus("Scanner unavailable.");
       console.error(scanError);
     }
@@ -158,39 +158,27 @@ function QrScanner() {
   }, [startScanner, stopScanner]);
 
   return (
-    <div className="qr-page">
-      <div className="qr-header-row">
-        <h1>QR Scanner</h1>
-        <Link to="/" className="qr-back-link">Back to Home</Link>
+    <main className="page is-narrow qr-page">
+      <h1>Scan a QR code</h1>
+      <p>Point your camera at an event’s code to open the event and its map.</p>
+
+      <div className="qr-view">
+        <video ref={videoRef} muted playsInline />
+        <canvas ref={canvasRef} hidden />
+        <div className="qr-corners" aria-hidden="true" />
       </div>
 
-      <p className="qr-subtitle">Scan entry or stall QR codes instantly using your device camera.</p>
+      {error ? <p className="notice is-error" role="alert">{error}</p> : <p className="notice" role="status">{status}</p>}
 
-      <div className="qr-scanner-shell">
-        <video ref={videoRef} className="qr-video" muted playsInline />
-        <canvas ref={canvasRef} style={{ display: "none" }} />
-        <div className="qr-scan-frame">
-          <div className="qr-scan-line" />
-        </div>
-      </div>
-
-      <p className="qr-status">{status}</p>
-      {error && <p className="qr-error">{error}</p>}
-
-      <div className="qr-actions">
-        <button type="button" onClick={startScanner} className="qr-action-btn">Restart Scanner</button>
-        <button type="button" onClick={stopScanner} className="qr-action-btn secondary">Stop Camera</button>
-        <label className="qr-action-btn upload-btn">
-          Upload Image
-          <input 
-            type="file" 
-            accept="image/*" 
-            onChange={handleFileUpload} 
-            style={{ display: "none" }} 
-          />
+      <div className="row">
+        <label className="btn is-primary qr-upload">
+          Use a photo instead
+          <input type="file" accept="image/*" onChange={handleFileUpload} />
         </label>
+        <button type="button" onClick={startScanner} className="btn">Restart camera</button>
+        <button type="button" onClick={() => { stopScanner(); setStatus("The camera is off."); }} className="btn">Turn camera off</button>
       </div>
-    </div>
+    </main>
   );
 }
 

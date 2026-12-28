@@ -2,9 +2,9 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: #fdfdfd;
-  font-family: 'Outfit', sans-serif;
-  color: #0f172a;
+  background: #ffffff;
+  font-family: var(--font);
+  color: #06363b;
 }
 
 .map-editor-bar {
@@ -17,18 +17,18 @@
 
 .map-editor-bar button {
   padding: 10px 16px;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  border: 1px solid #c5d6d4;
+  border-radius: 8px;
   background: #ffffff;
-  color: #0f172a;
+  color: #06363b;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 
 .map-editor-bar button[aria-selected="true"] {
-  background: #0f172a;
-  border-color: #0f172a;
+  background: #06363b;
+  border-color: #06363b;
   color: #ffffff;
 }
 
@@ -59,19 +59,19 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid #e2e8f0;
-  border-radius: 20px;
-  background: #eef1f5;
+  border: 1px solid #c5d6d4;
+  border-radius: 8px;
+  background: #ebf3f2;
   cursor: grab;
   touch-action: none;
   user-select: none;
 }
 
 .mc-frame:active { cursor: grabbing; }
-.mc-frame:focus-visible { outline: 3px solid #ff0844; outline-offset: 2px; }
+.mc-frame:focus-visible { outline: 3px solid #c81d64; outline-offset: 2px; }
 .mc-frame svg { display: block; }
 .mc-sheet { fill: #ffffff; }
-.mc-border { fill: none; stroke: #94a3b8; stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
+.mc-border { fill: none; stroke: #7d9c9a; stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
 
 /* Below the map, so the buttons never cover something to draw on. */
 .mc-zoom { display: flex; justify-content: center; gap: 8px; }
@@ -79,18 +79,18 @@
 .mc-zoom button {
   min-width: 44px;
   height: 44px;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  border: 1px solid #c5d6d4;
+  border-radius: 8px;
   background: #ffffff;
-  color: #0f172a;
+  color: #06363b;
   font: inherit;
   font-weight: 700;
   cursor: pointer;
 }
 
-.fp-sidebar { box-sizing: border-box; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+.fp-sidebar { box-sizing: border-box; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #7d9c9a transparent; }
 .fp-sidebar label { display: block; margin: 16px 0 6px; font-size: 14px; font-weight: 600; }
-.fp-help { margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: #64748b; }
+.fp-help { margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: #456a6e; }
 .fp-sidebar .map-input { margin-bottom: 8px; }
 
 .fp-sidebar .fp-upload {
@@ -104,22 +104,22 @@
 
 /* Hidden visually only, so it stays reachable by keyboard. */
 .fp-upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.fp-upload:focus-within { outline: 3px solid #ff0844; outline-offset: 2px; }
+.fp-upload:focus-within { outline: 3px solid #c81d64; outline-offset: 2px; }
 .fp-upload.is-busy { opacity: 0.6; pointer-events: none; }
 
 .fp-secondary {
   padding: 10px 14px;
-  border: 1px solid #cbd5e1;
-  border-radius: 10px;
+  border: 1px solid #7d9c9a;
+  border-radius: 8px;
   background: #ffffff;
-  color: #0f172a;
+  color: #06363b;
   font: inherit;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
 }
 
-.fp-secondary[aria-pressed="true"] { border-color: #0f172a; background: #0f172a; color: #ffffff; }
+.fp-secondary[aria-pressed="true"] { border-color: #06363b; background: #06363b; color: #ffffff; }
 .fp-secondary:disabled { opacity: 0.6; cursor: default; }
 
 .fp-shapes { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 0; padding: 0; border: 0; }
@@ -133,15 +133,15 @@
 
 .fp-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .fp-toolbar label { display: flex; align-items: center; gap: 6px; min-height: 40px; font-size: 14px; font-weight: 600; }
-.fp-save { margin-left: auto; font-size: 13px; color: #64748b; }
+.fp-save { margin-left: auto; font-size: 13px; color: #456a6e; }
 .fp-save.is-error { color: #b91c1c; font-weight: 600; }
 .fp-stage { position: relative; display: flex; flex: 1; min-height: 0; }
 /* Over the map rather than above it, so messages do not move what is being drawn. */
 .fp-messages { position: absolute; top: 14px; left: 14px; right: 14px; z-index: 1; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
-.fp-messages > * { pointer-events: auto; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.15); }
-.fp-message { margin: 0; padding: 8px 14px; border-radius: 10px; background: #fef2f2; color: #b91c1c; font-size: 14px; font-weight: 600; }
+.fp-messages > * { pointer-events: auto; box-shadow: 0 6px 20px rgba(6, 54, 59, 0.15); }
+.fp-message { margin: 0; padding: 8px 14px; border-radius: 8px; background: #fef2f2; color: #b91c1c; font-size: 14px; font-weight: 600; }
 
-.fp-section { margin: 0 0 18px; padding: 0 0 18px; border-bottom: 1px solid #e2e8f0; }
+.fp-section { margin: 0 0 18px; padding: 0 0 18px; border-bottom: 1px solid #c5d6d4; }
 .fp-section h4 { margin: 0 0 10px; font-size: 15px; overflow-wrap: anywhere; }
 .fp-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .fp-row { display: flex; gap: 8px; }
@@ -150,7 +150,7 @@
 .fp-sidebar .map-input { margin: 4px 0 0; padding: 10px 12px; font-size: 14px; }
 .fp-sidebar input[type="range"] { width: 100%; }
 .fp-sidebar summary { cursor: pointer; font-size: 15px; font-weight: 700; }
-.fp-secondary.is-primary { border-color: #0f172a; background: #0f172a; color: #ffffff; }
+.fp-secondary.is-primary { border-color: #06363b; background: #06363b; color: #ffffff; }
 .fp-secondary.is-danger { border-color: #fecaca; color: #b91c1c; }
 
 .fp-issues { margin: 0; padding: 0; list-style: none; max-height: 180px; overflow-y: auto; }
@@ -164,16 +164,16 @@
 .fp-versions { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
 .fp-versions li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }
 
-.sh-outline { fill: none; stroke: #2563eb; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
-.sh-dot { fill: #ffffff; stroke: #2563eb; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.sh-outline { fill: none; stroke: #0b6e75; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
+.sh-dot { fill: #ffffff; stroke: #0b6e75; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .sh-handle { cursor: move; }
 .sh-handle.is-middle .sh-dot { opacity: 0.55; }
-.sh-handle.is-active .sh-dot { fill: #2563eb; }
+.sh-handle.is-active .sh-dot { fill: #0b6e75; }
 .sh-handle.is-rotate { cursor: grab; }
-.sh-handle.is-rotate .sh-dot { fill: #2563eb; }
-.sh-drawing { fill: rgba(37, 99, 235, 0.15); stroke: #2563eb; stroke-width: 2; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.sh-handle.is-rotate .sh-dot { fill: #0b6e75; }
+.sh-drawing { fill: rgba(11, 110, 117, 0.15); stroke: #0b6e75; stroke-width: 2; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; pointer-events: none; }
 .sh-drawing.is-open { fill: none; }
-.sh-drawing.is-scale { stroke: #ff0844; stroke-width: 3; stroke-dasharray: none; }
+.sh-drawing.is-scale { stroke: #c81d64; stroke-width: 3; stroke-dasharray: none; }
 
 @media (max-width: 968px) {
   .map-editor-page { height: auto; min-height: 100vh; }
@@ -184,5 +184,5 @@
 }
 
 .live-published { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 12px 20px 20px; }
-.live-published > p { margin: 0 0 12px; color: #475569; font-size: 14px; }
-.live-published-map { position: relative; flex: 1; min-height: 0; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; }
+.live-published > p { margin: 0 0 12px; color: #456a6e; font-size: 14px; }
+.live-published-map { position: relative; flex: 1; min-height: 0; border: 1px solid #c5d6d4; border-radius: 8px; overflow: hidden; }

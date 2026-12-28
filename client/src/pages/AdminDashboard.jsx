@@ -1,15 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import {
-  FaCalendarAlt, FaCheck, FaClipboardList, FaEdit, FaExternalLinkAlt, FaImages, FaMapMarkedAlt,
-  FaPlus, FaSearch, FaTimes, FaTrash, FaUserPlus, FaUsers,
-} from "react-icons/fa";
+import { FaCheck, FaEdit, FaMapMarkedAlt, FaPlus, FaTimes, FaTrash } from "react-icons/fa";
 import API_URL from "../config";
 import { authHeaders } from "../context/AuthContext";
+import EventImage from "../components/EventImage";
 import { formatTypeLabel } from "../constants/eventTypes";
+import { isPast, longDate } from "../utils/events";
 import "./AdminDashboard.css";
 
-const FALLBACK_IMAGE = "https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?auto=format&fit=crop&q=80&w=400";
 const STATUS_LABELS = { approved: "Approved", pending: "Waiting for review", rejected: "Rejected" };
 const ROLE_LABELS = { user: "Attendee", organizer: "Organizer", admin: "Admin" };
 
@@ -29,40 +27,15 @@ const request = async (path, options = {}) => {
   return data;
 };
 
-const imageUrl = (path) => {
-  if (!path || path.includes("placeholder")) return FALLBACK_IMAGE;
-  return path.startsWith("http") ? path : `${API_URL}/${path.replace(/\\/g, "/")}`;
-};
-
-const formatDate = (value) => {
-  const date = value ? new Date(value) : null;
-  return date && !Number.isNaN(date.getTime())
-    ? date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
-    : "";
-};
-const eventDates = ({ date, endDate }) => {
-  const [from, to] = [formatDate(date), formatDate(endDate)];
-  return from && to && from !== to ? `${from} – ${to}` : from || "Date not set";
-};
-const isPast = ({ date, endDate }) => {
-  const last = new Date(endDate || date || NaN);
-  if (Number.isNaN(last.getTime())) return false;
-  last.setHours(23, 59, 59, 999);
-  return last < new Date();
-};
 const matches = (text, ...values) => values.some((value) => String(value || "").toLowerCase().includes(text.trim().toLowerCase()));
 
 const SearchBox = ({ value, onChange, label }) => (
-  <div className="ad-search">
-    <FaSearch aria-hidden="true" />
-    <input type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} />
-  </div>
+  <input className="input" type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} />
 );
 
-const Empty = ({ icon, title, children }) => (
-  <div className="ad-empty">
-    {icon}
-    <h3>{title}</h3>
+const Empty = ({ title, children }) => (
+  <div className="empty">
+    <h2>{title}</h2>
     {children}
   </div>
 );
@@ -71,36 +44,27 @@ function EventCard({ event, busy, onApprove, onReject, onDelete }) {
   const status = event.status || "approved";
   return (
     <article className="ad-event">
-      <img
-        src={imageUrl(event.eventImage)}
-        alt=""
-        onError={(e) => {
-          if (e.target.src !== FALLBACK_IMAGE) e.target.src = FALLBACK_IMAGE;
-        }}
-      />
+      <EventImage event={event} />
       <div className="ad-event-body">
-        <div className="ad-badges">
-          <span className={`ad-badge is-${status}`}>{STATUS_LABELS[status]}</span>
-          {isPast(event) && <span className="ad-badge">Past</span>}
-        </div>
-        <h3>{event.name}</h3>
-        <p>{eventDates(event)}</p>
-        <p>{event.city} · {formatTypeLabel(event.type)}</p>
-        <p>By {event.createdBy?.name || "an unknown organizer"}</p>
+        <h3><Link to={`/event/${event._id}`}>{event.name}</Link></h3>
+        <p>{longDate(event)}</p>
+        <p>{formatTypeLabel(event.type)}, {event.city}. By {event.createdBy?.name || "an unknown organizer"}</p>
         {status === "rejected" && event.statusNote && <p className="ad-note">Reason: {event.statusNote}</p>}
-
+      </div>
+      <div className="ad-badges">
+        <span className={`badge is-${status}`}>{STATUS_LABELS[status]}</span>
+        {isPast(event) && <span className="badge">Past</span>}
+      </div>
+      <div className="ad-actions">
         {status === "pending" && (
-          <div className="ad-actions">
-            <button type="button" className="ad-button is-approve" disabled={busy} onClick={() => onApprove(event)}><FaCheck /> Approve</button>
-            <button type="button" className="ad-button is-reject" disabled={busy} onClick={() => onReject(event)}><FaTimes /> Reject</button>
-          </div>
+          <>
+            <button type="button" className="btn is-small is-primary" disabled={busy} onClick={() => onApprove(event)}><FaCheck aria-hidden="true" /> Approve</button>
+            <button type="button" className="btn is-small is-danger" disabled={busy} onClick={() => onReject(event)}><FaTimes aria-hidden="true" /> Reject</button>
+          </>
         )}
-        <div className="ad-actions">
-          <Link className="ad-button" to={`/admin/map/${event._id}`}><FaMapMarkedAlt /> Map</Link>
-          <Link className="ad-button" to={`/admin/edit/${event._id}`}><FaEdit /> Edit</Link>
-          <Link className="ad-button is-icon" to={`/event/${event._id}`} aria-label={`View ${event.name}`} title="View event page"><FaExternalLinkAlt /></Link>
-          <button type="button" className="ad-button is-icon is-reject" disabled={busy} aria-label={`Delete ${event.name}`} title="Delete" onClick={() => onDelete(event)}><FaTrash /></button>
-        </div>
+        <Link className="btn is-small" to={`/admin/map/${event._id}`}><FaMapMarkedAlt aria-hidden="true" /> Map</Link>
+        <Link className="btn is-small" to={`/admin/edit/${event._id}`}><FaEdit aria-hidden="true" /> Edit</Link>
+        <button type="button" className="btn is-small is-danger" disabled={busy} aria-label={`Delete ${event.name}`} title="Delete" onClick={() => onDelete(event)}><FaTrash aria-hidden="true" /></button>
       </div>
     </article>
   );
@@ -142,10 +106,10 @@ function AdminDashboard() {
 
   const pending = useMemo(() => events.filter((event) => event.status === "pending"), [events]);
   const tabs = [
-    { key: "events", label: "All events", count: events.length, icon: <FaCalendarAlt /> },
-    { key: "pending_events", label: "Waiting for review", count: pending.length, icon: <FaClipboardList />, attention: true },
-    { key: "organizer_requests", label: "Organizer requests", count: requests.length, icon: <FaUserPlus />, attention: true },
-    { key: "all_users", label: "People", count: users.length, icon: <FaUsers /> },
+    { key: "events", label: "All events", count: events.length },
+    { key: "pending_events", label: "Waiting for review", count: pending.length, attention: true },
+    { key: "organizer_requests", label: "Organizer requests", count: requests.length, attention: true },
+    { key: "all_users", label: "People", count: users.length },
   ];
   const tab = tabs.some(({ key }) => key === params.get("tab")) ? params.get("tab") : "events";
   const openTab = (key) => {
@@ -192,7 +156,7 @@ function AdminDashboard() {
     );
   };
 
-  if (loading) return <div className="admin-loading">Loading dashboard…</div>;
+  if (loading) return <main className="loading" role="status">Loading the dashboard…</main>;
 
   const shownEvents = (tab === "pending_events" ? pending : events).filter(
     (event) =>
@@ -202,23 +166,20 @@ function AdminDashboard() {
   const shownUsers = users.filter((person) => matches(search, person.name, person.email, person.phone, ROLE_LABELS[person.role]));
 
   return (
-    <main className="ad-page">
-      <header className="ad-header">
+    <main className="page">
+      <div className="page-head">
         <div>
           <h1>Admin Dashboard</h1>
           <p>Review events, manage organizers and look after every venue map.</p>
         </div>
-        <div className="ad-actions">
-          <Link className="ad-button" to="/admin/banners"><FaImages /> Banners</Link>
-          <Link className="ad-button is-primary" to="/admin/create"><FaPlus /> New event</Link>
-        </div>
-      </header>
+        <Link className="btn is-primary" to="/admin/create"><FaPlus aria-hidden="true" /> Create event</Link>
+      </div>
 
-      {problems.map((problem) => <p key={problem} className="ad-message is-error" role="alert">{problem}</p>)}
-      {message && <p className={`ad-message is-${message.type}`} role={message.type === "error" ? "alert" : "status"}>{message.text}</p>}
+      {problems.map((problem) => <p key={problem} className="notice is-error" role="alert">{problem}</p>)}
+      {message && <p className={`notice is-${message.type}`} role={message.type === "error" ? "alert" : "status"}>{message.text}</p>}
 
       <nav className="ad-tabs" aria-label="Dashboard sections">
-        {tabs.map(({ key, label, count, icon, attention }) => (
+        {tabs.map(({ key, label, count, attention }) => (
           <button
             key={key}
             type="button"
@@ -226,9 +187,7 @@ function AdminDashboard() {
             aria-current={tab === key ? "page" : undefined}
             onClick={() => openTab(key)}
           >
-            <span className="ad-tab-icon">{icon}</span>
-            <span className="ad-tab-count">{count}</span>
-            <span>{label}</span>
+            {label} <span className="ad-tab-count">{count}</span>
           </button>
         ))}
       </nav>
@@ -238,7 +197,7 @@ function AdminDashboard() {
           <div className="ad-filters">
             <SearchBox label="Search events" value={search} onChange={setSearch} />
             {tab === "events" && (
-              <select aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}>
+              <select className="input" aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}>
                 <option value="all">Every status</option>
                 {Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
@@ -251,7 +210,7 @@ function AdminDashboard() {
               ))}
             </div>
           ) : (
-            <Empty icon={<FaCalendarAlt />} title={search || status !== "all" ? "No events match" : tab === "events" ? "No events yet" : "Nothing to review"}>
+            <Empty title={search || status !== "all" ? "No events match" : tab === "events" ? "No events yet" : "Nothing to review"}>
               <p>{search || status !== "all" ? "Try another search or status." : tab === "events" ? "Create the first one to get started." : "New events from organizers will appear here."}</p>
             </Empty>
           )}
@@ -267,18 +226,18 @@ function AdminDashboard() {
               <article key={person._id} className="ad-request">
                 <div>
                   <h3>{application.organizationName || person.name}</h3>
-                  <p>{person.name} · {person.email}{application.phone || person.phone ? ` · ${application.phone || person.phone}` : ""}</p>
+                  <p>{[person.name, person.email, application.phone || person.phone].filter(Boolean).join(", ")}</p>
                   <p>{application.description}</p>
                   {safeWebsite && <a href={safeWebsite} target="_blank" rel="noopener noreferrer">{safeWebsite}</a>}
                 </div>
                 <div className="ad-actions">
-                  <button type="button" className="ad-button is-approve" disabled={busyId === person._id} onClick={() => decideRequest(person, "approve")}><FaCheck /> Approve</button>
-                  <button type="button" className="ad-button is-reject" disabled={busyId === person._id} onClick={() => decideRequest(person, "reject")}><FaTimes /> Reject</button>
+                  <button type="button" className="btn is-small is-primary" disabled={busyId === person._id} onClick={() => decideRequest(person, "approve")}><FaCheck /> Approve</button>
+                  <button type="button" className="btn is-small is-danger" disabled={busyId === person._id} onClick={() => decideRequest(person, "reject")}><FaTimes /> Reject</button>
                 </div>
               </article>
             );
           }) : (
-            <Empty icon={<FaUserPlus />} title="No requests waiting"><p>People who apply to become organizers will appear here.</p></Empty>
+            <Empty title="No requests waiting"><p>People who apply to become organizers will appear here.</p></Empty>
           )}
         </section>
       )}
@@ -296,15 +255,15 @@ function AdminDashboard() {
                       <td><strong>{person.name}</strong></td>
                       <td>{person.email}</td>
                       <td>{person.phone || "–"}</td>
-                      <td><span className={`ad-badge is-${person.role}`}>{ROLE_LABELS[person.role] || "Attendee"}</span></td>
-                      <td>{formatDate(person.createdAt) || "–"}</td>
+                      <td><span className={`badge is-${person.role}`}>{ROLE_LABELS[person.role] || "Attendee"}</span></td>
+                      <td>{person.createdAt ? longDate({ date: person.createdAt }) : "–"}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           ) : (
-            <Empty icon={<FaUsers />} title="No one matches"><p>Try another name, email or role.</p></Empty>
+            <Empty title="No one matches"><p>Try another name, email or role.</p></Empty>
           )}
         </section>
       )}

@@ -1,0 +1,16 @@
+.venue-demo { margin: 0; }
+.venue-demo svg { display: block; width: 100%; height: auto; }
+.venue-demo text { fill: var(--ink); font-family: var(--font); font-size: 22px; font-weight: 700; font-stretch: 80%; text-anchor: middle; pointer-events: none; }
+.demo-stall { fill: var(--mist); stroke: var(--line); }
+.demo-place { cursor: pointer; }
+.demo-place rect { fill: #cfe4e2; stroke: #7fb0ad; stroke-width: 1.5; }
+.demo-place:hover rect { fill: #b9d8d5; }
+.demo-place.is-chosen rect { fill: var(--ink); stroke: var(--ink); }
+.venue-demo .demo-place.is-chosen text { fill: var(--white); }
+.demo-route { fill: none; stroke: var(--rani); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: demo-route 0.9s ease-in-out both; pointer-events: none; }
+.demo-end { fill: var(--rani); stroke: var(--white); stroke-width: 4; animation: demo-end 0.2s 0.8s both; pointer-events: none; }
+@keyframes demo-route { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes demo-end { from { opacity: 0; } }
+.venue-demo figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 14px; font-weight: 600; }
+.venue-demo .chip { border-color: var(--ink); background: transparent; }
+.venue-demo .chip[aria-pressed="true"] { background: var(--ink); }
