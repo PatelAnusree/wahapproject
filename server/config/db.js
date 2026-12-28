@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+const connect = require("./connect");
 const seedDB = require("./seed");
 const fs = require("fs");
 const path = require("path");
@@ -20,7 +20,7 @@ const connectDB = async () => {
       throw new Error("MONGODB_URI is not set. Make sure .env.development exists or set MONGODB_URI environment variable.");
     }
 
-    await mongoose.connect(mongoURI);
+    await connect(mongoURI);
     console.log("✅ MongoDB Connected");
     await seedDB();
   } catch (error) {

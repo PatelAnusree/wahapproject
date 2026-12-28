@@ -15,6 +15,9 @@ test("deployment problems are reported without showing values", () => {
   const blocked = deploymentWarnings({ ...good, SMTP_PORT: "587" });
   assert.match(blocked[0], /2525/);
   assert.ok(!blocked[0].includes("hidden-value"));
+  const brevo = { FRONTEND_URL: good.FRONTEND_URL, CLOUDINARY_URL: "x", BREVO_API_KEY: "hidden-value" };
+  assert.match(deploymentWarnings(brevo)[0], /SMTP_FROM/);
+  assert.deepEqual(deploymentWarnings({ ...brevo, SMTP_FROM: "hello@site.example" }), []);
 });
 
 test("only the configured sites may call the API", () => {

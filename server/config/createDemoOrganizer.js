@@ -4,12 +4,17 @@
  *
  *   npm run demo:organizer
  *
+ * It uses the database in the root .env. To use another one, pass its name:
+ *
+ *   npm run demo:organizer -- wahap_live
+ *
  * Running it again gives the same demo account a new password. No other account is changed.
  */
 require("dotenv").config({ path: require("path").join(__dirname, "../../.env"), quiet: true });
 const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const mongoose = require("mongoose");
+const connect = require("./connect");
 const User = require("../models/user");
 const Event = require("../models/event");
 
@@ -47,9 +52,12 @@ const run = async () => {
   try {
     const mongoUri = process.env.MONGODB_URI || process.env.MONGO_URI;
     if (!mongoUri) throw new Error("MONGODB_URI not set. Check your root .env file.");
-    await mongoose.connect(mongoUri);
+    const [dbName] = process.argv.slice(2);
+    await connect(mongoUri, dbName ? { dbName } : {});
+    const events = await Event.countDocuments();
+    if (dbName && !events) throw new Error(`The database "${dbName}" has no events. Check the name in MongoDB Atlas.`);
     const { email, password, event } = await createDemoOrganizer();
-    console.log(`✅ Demo organizer is ready in the database "${mongoose.connection.name}".`);
+    console.log(`✅ Demo organizer is ready in the database "${mongoose.connection.name}" (${events} events before this).`);
     console.log(`   Email:    ${email}`);
     console.log(`   Password: ${password}   (shown only now)`);
     console.log(`   Map page: /organizer/map/${event._id}`);

@@ -7,7 +7,7 @@ Never write secret values in this file, in `render.yaml` or anywhere else in the
 ## Before you start
 
 - **Cloudinary account.** Render's free disk is wiped on every restart, deploy and spin-down. Without Cloudinary, uploaded images disappear.
-- **Email provider with port 2525**, such as Brevo. Render's free plan blocks ports 25, 465 and 587, so Gmail cannot send sign-up codes from it. A paid Render plan removes this limit for 465 and 587.
+- **Brevo account** (or another email provider), with a verified sender address. Sign-up does not work without email. Render's free plan blocks ports 25, 465 and 587, so Gmail cannot send codes from it; Brevo's API key avoids those ports.
 - **Latest code on GitHub.**
 
 ## 1. API: Web Service
@@ -31,7 +31,8 @@ Do not use `npm start` here: it first runs a script meant for local development.
 | `JWT_SECRET` | New random value, 32 characters or more, not the one from your computer |
 | `FRONTEND_URL` | The website's address, from step 2 |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | From the Cloudinary dashboard |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | From the email provider; port `2525` |
+| `BREVO_API_KEY` | From Brevo, under SMTP & API, API keys |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Only for another provider instead of the Brevo key; port `2525` |
 | `SMTP_FROM` | A sender address verified with that provider |
 
 Do not set `PORT`; Render handles it. Do not set `ADMIN_PASSWORD` if the database already has an admin.
@@ -67,7 +68,7 @@ Open the API service in Render, choose **Connect**, then **Outbound**, and copy 
 1. `https://<api>/healthz` shows `{"status":"ok"}`.
 2. The API's logs show no lines starting with a warning sign, apart from "Root .env file not found", which is normal.
 3. The website lists events. Open one and refresh the page.
-4. Sign up with a new email address and receive the code.
+4. Sign up with a new email address and receive the code. If the site says the code could not be sent, the API's log has a line starting with "Sign-up code not sent:" that gives the reason.
 5. As an organizer, upload a floor plan, restart the API, and check that the image is still there.
 
 ## Good to know
