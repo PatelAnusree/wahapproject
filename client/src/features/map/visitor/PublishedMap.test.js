@@ -41,7 +41,7 @@ const open = () => render(<AuthProvider><VenueMap eventId="e1" fullView /></Auth
 test("shows the published map, not the old grid, with every place listed", async () => {
   open();
   const list = within(await screen.findByRole("complementary")).getByRole("list");
-  expect(within(list).getAllByRole("button").map((b) => b.textContent)).toEqual(["🚪Main Entry", "🍔Tea House", "🛍️<b>Books</b>"]);
+  expect(within(list).getAllByRole("button").map((b) => b.textContent)).toEqual(["Main Entry", "Tea House", "<b>Books</b>"]);
   expect(axios.get.mock.calls.some(([url]) => url.includes("/api/stalls/"))).toBe(false);
 });
 

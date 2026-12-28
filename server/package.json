@@ -8,6 +8,7 @@
     "prestart": "npx -y kill-port 5000 || true",
     "start": "node index.js",
     "admin:create": "node config/createAdmin.js",
+    "demo:organizer": "node config/createDemoOrganizer.js",
     "admin:reset-password": "node config/resetAdminPassword.js",
     "test": "node --test \"test/*.test.js\""
   },

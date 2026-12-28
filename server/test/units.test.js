@@ -86,7 +86,7 @@ test("invalid map shapes are refused", () => {
     { ...place, shape: { ...rect, w: 0 } },
     { ...place, shape: polygon([[0, 0], [1, 1]]) },
     { ...place, shape: polygon([[0, 0], [1, 1], [1]]) },
-    { ...place, shape: polygon(Array(201).fill([0, 0])) },
+    { ...place, shape: polygon(Array(401).fill([0, 0])) },
     { ...place, entrance: { edge: 4, offset: 0.5 } },
     { ...place, entrance: { edge: 0.5, offset: 0.5 } },
     { ...place, entrance: { edge: 0, offset: 2 } },
@@ -99,4 +99,16 @@ test("invalid map shapes are refused", () => {
   assert.throws(() => cleanFeatures("x"), { code: "INVALID_FEATURES" });
   assert.throws(() => cleanFeatures(Array(2001).fill(place)), { code: "INVALID_FEATURES" });
   for (const bad of [0, -1, "1", Infinity]) assert.throws(() => cleanMetersPerUnit(bad), { code: "INVALID_SCALE" });
+});
+
+test("map shapes keep how they look, but only known values", () => {
+  const { cleanFeatures } = require("../services/map/draftGeometry");
+  const shape = { type: "rect", x: 10, y: 10, w: 10, h: 10, rotation: 0 };
+  const clean = cleanFeatures([
+    { id: "a", kind: "ground", shape, surface: "water" },
+    { id: "b", kind: "ground", shape, surface: "<script>" },
+    { id: "c", kind: "obstacle", shape, look: "tree" },
+    { id: "d", kind: "obstacle", shape },
+  ]);
+  assert.deepEqual(clean.map(({ surface, look }) => surface || look || null), ["water", "grass", "tree", null]);
 });

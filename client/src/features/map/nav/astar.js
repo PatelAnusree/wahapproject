@@ -4,6 +4,8 @@ import { isOpen } from "./grid";
 const STEPS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
 // Far smaller than any difference in length, so it only decides between equally short routes.
 const TURN_COST = 1e-7;
+// With `crowding` a slightly longer route with fewer bends is better.
+const BEND_COST = 0.8;
 
 /** Smallest-first queue of (priority, value) pairs. */
 class Queue {
@@ -57,14 +59,16 @@ class Queue {
 /**
  * A*: the shortest route between two cells, and the one with fewest turns among equals.
  * Uses Manhattan distance for four-way movement and octile distance for eight-way.
+ * `crowding` optionally adds a cost per cell, to keep routes off the edges.
  * Returns the cells from start to goal, or null when there is no way through.
  */
-export const findPath = ({ cells, cols, rows, movement }, start, goal) => {
+export const findPath = ({ cells, cols, rows, movement, crowding }, start, goal) => {
   const valid = (cell) => Number.isInteger(cell) && cell >= 0 && cell < cells.length && isOpen(cells[cell]);
   if (!valid(start) || !valid(goal)) return null;
   if (start === goal) return [start];
 
   const directions = movement === 8 ? 8 : 4;
+  const turnCost = crowding ? BEND_COST : TURN_COST;
   const [goalCol, goalRow] = [goal % cols, Math.floor(goal / cols)];
   const estimate = (col, row) => {
     const [dx, dy] = [Math.abs(col - goalCol), Math.abs(row - goalRow)];
@@ -102,7 +106,8 @@ export const findPath = ({ cells, cols, rows, movement }, start, goal) => {
       // A diagonal step needs both sides free, so it never cuts a corner.
       if (d >= 4 && !(open(col + dx, row) && open(col, row + dy))) continue;
       const next = ((row + dy) * cols + col + dx) * directions + d;
-      const total = cost[state] + (d >= 4 ? Math.SQRT2 : 1) + (d === direction ? 0 : TURN_COST);
+      const nextCell = (row + dy) * cols + col + dx;
+      const total = cost[state] + (d >= 4 ? Math.SQRT2 : 1) * (1 + (crowding ? crowding[nextCell] : 0)) + (d === direction ? 0 : turnCost);
       if (total < cost[next]) {
         cost[next] = total;
         previous[next] = state;

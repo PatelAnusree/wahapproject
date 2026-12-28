@@ -6,6 +6,7 @@ import PlaceFeedback from "./PlaceFeedback";
 import RouteSummary from "../nav/RouteSummary";
 import { buildRoute } from "../nav/route";
 import RouteLine from "../render/RouteLine";
+import { PlaceIcon } from "../render/artwork";
 import VenueSvg from "../render/VenueSvg";
 import { featureName, isGate, placeStyle } from "../render/theme";
 import { boundsOf, shapeBounds, shapePoints } from "../shared/geometry";
@@ -60,7 +61,7 @@ function MapDrawing({ geometry, bounds, route, selected, focus, onSelect }) {
   }, [map, fitAll]);
 
   useEffect(() => {
-    if (focus) map.flyToBounds(toLatLngBounds(focus, geometry), { padding: [60, 60], maxZoom: 1.5, duration: 0.6 });
+    if (focus) map.flyToBounds(toLatLngBounds(focus, geometry), { padding: [70, 70], maxZoom: 0.75, duration: 0.6 });
   }, [map, focus, geometry]);
 
   return (
@@ -164,7 +165,7 @@ function PublishedMap({ eventId, map, fullView }) {
         {selected ? (
           <section>
             <button type="button" className="pm-link" onClick={() => select(null)}>All places</button>
-            <h3>{placeStyle(selected.placeType).icon} {featureName(selected)}</h3>
+            <h3 className="pm-title"><PlaceIcon type={selected.placeType} label={selected.label} size={30} /> {featureName(selected)}</h3>
             <p className="pm-muted">
               {placeStyle(selected.placeType).label}
               {visited.includes(selected.stallId) && ", visited"}
@@ -220,7 +221,7 @@ function PublishedMap({ eventId, map, fullView }) {
                   {found.map((place) => (
                     <li key={place.id}>
                       <button type="button" onClick={() => openFromList(place)}>
-                        <span aria-hidden="true">{placeStyle(place.placeType).icon}</span>
+                        <PlaceIcon type={place.placeType} label={place.label} />
                         <span>{featureName(place)}</span>
                         {visited.includes(place.stallId) && <span className="pm-muted">✔ Visited</span>}
                       </button>

@@ -82,7 +82,8 @@ const validateMap = (geometry) => {
     if (narrowest < grid.cellSize * 2) {
       warn("NARROW", "A corridor is very narrow. Widen it, or choose finer route detail.", corridor.id);
     }
-    if (shape.type === "polyline") continue;
+    // With islands of ground on it, a walkway's outline also surrounds places that are not in the way.
+    if (shape.type === "polyline" || corridor.surface === "floor" || features.some((feature) => feature.kind === "ground")) continue;
     const blocker = solid.find(({ points }) => polygonsOverlap(points, shapePoints(shape)));
     if (blocker) warn("COVERS_CORRIDOR", `${nameOf(blocker.place)} covers part of a corridor.`, blocker.place.id);
   }

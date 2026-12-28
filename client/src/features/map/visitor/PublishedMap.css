@@ -44,3 +44,6 @@
   .pm-panel { flex: none; border-top: 1px solid #c5d6d4; border-left: 0; overflow: visible; }
   .full-map-canvas:has(.pm-shell) { overflow-y: auto; background: #ffffff; }
 }
+
+.place-icon { flex: none; }
+.pm-title { display: flex; align-items: center; gap: 8px; }

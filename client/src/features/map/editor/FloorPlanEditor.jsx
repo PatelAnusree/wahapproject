@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import AutoMapPanel from "./AutoMapPanel";
 import MapCanvas from "./MapCanvas";
 import PlanImagePanel from "./PlanImagePanel";
 import { PublishPanel, RoutePanel, RouteSettings } from "./PublishPanel";
@@ -15,6 +16,7 @@ import { useAutosave } from "./useAutosave";
 import { useMapTools } from "./useMapTools";
 import { decodeNav } from "../nav/grid";
 import RouteLine from "../render/RouteLine";
+import TracingSvg from "../render/TracingSvg";
 import VenueSvg from "../render/VenueSvg";
 import { assetUrl } from "../shared/assetUrl";
 import "./FloorPlanEditor.css";
@@ -47,6 +49,8 @@ function LoadedEditor({ eventId, initialDraft, initialNotice, active }) {
   const [routePoints, setRoutePoints] = useState(null);
   const [versions, setVersions] = useState([]);
   const [publishing, setPublishing] = useState({ busy: false, notice: null });
+  const [auto, setAuto] = useState({ busy: "", result: null, error: "" });
+  const checkAfterBuild = useRef(false);
 
   const map = useMemo(() => ({ width: plan.width, height: plan.height }), [plan.width, plan.height]);
   const autosave = useAutosave(history.present, initialDraft.revision, (document, revision) =>
@@ -66,7 +70,7 @@ function LoadedEditor({ eventId, initialDraft, initialNotice, active }) {
   const commit = (nextFeatures, mergeKey) =>
     dispatch({ type: "commit", document: { ...history.present, features: nextFeatures }, mergeKey });
 
-  const tools = useMapTools({ features, map, snap, commit, notify: setMessage, onScaleLine: setScaleLine });
+  const tools = useMapTools({ features, map, snap, commit, notify: setMessage, onScaleLine: setScaleLine, onPick: (point) => buildFromPicture(plan, point) });
   const issues = useMemo(() => findIssues(features, map), [features, map]);
   const problemIds = useMemo(() => {
     const ids = new Set(issues.map(({ id }) => id));
@@ -153,6 +157,42 @@ function LoadedEditor({ eventId, initialDraft, initialNotice, active }) {
       return { type: "success", text: `Version ${version} is now your draft. Publish it to make it current.` };
     });
 
+  /** Draw the map from the uploaded picture. The organizer can undo or change anything afterwards. */
+  const buildFromPicture = async ({ source, width, height }, walkwayAt) => {
+    setMessage("");
+    setAuto({ busy: "Starting…", result: null, error: "" });
+    try {
+      const { traceImage } = await import("../trace");
+      const size = { width, height };
+      const built = await traceImage(assetUrl(source.url), size, { walkwayAt, onProgress: (busy) => setAuto({ busy, result: null, error: "" }) });
+      tools.select(null);
+      checkAfterBuild.current = true;
+      dispatch({ type: "commit", document: { metersPerUnit, nav: built.nav, features: built.features } });
+      setPreview(true);
+      setAuto({ busy: "", result: built, error: "" });
+    } catch (error) {
+      console.error("Building the map failed:", error);
+      setAuto({ busy: "", result: null, error: error.isPlanError ? error.message : "The map could not be built from this picture. Try a clearer one, or draw it by hand." });
+    }
+  };
+
+  // A plan without a drawing yet is turned into a map right away.
+  const builtFor = useRef(null);
+  useEffect(() => {
+    if (!active || !plan.source?.width || features.length || builtFor.current === plan.source.url) return;
+    builtFor.current = plan.source.url;
+    buildFromPicture(plan);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, plan]);
+
+  // Check the new map at once, so routes can be tried immediately.
+  useEffect(() => {
+    if (!checkAfterBuild.current) return;
+    checkAfterBuild.current = false;
+    checkNow();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [history.present]);
+
   const duplicate = () => {
     if (!tools.selected) return;
     const copy = duplicateFeature(tools.selected, features, map);
@@ -187,6 +227,37 @@ function LoadedEditor({ eventId, initialDraft, initialNotice, active }) {
     setPreview(!preview);
   };
 
+  const autoPanel = (
+    <AutoMapPanel
+      source={plan.source}
+      hasMap={features.length > 0}
+      auto={auto}
+      picking={tools.tool.mode === "pick"}
+      onBuild={() => buildFromPicture(plan)}
+      onPick={() => {
+        setPreview(false);
+        tools.setTool({ mode: "pick" });
+      }}
+    />
+  );
+  const publishPanel = (
+    <PublishPanel
+      check={check}
+      busy={publishing.busy}
+      notice={publishing.notice}
+      versions={versions}
+      onCheck={checkNow}
+      onPublish={publishNow}
+      onRestore={restore}
+      onSelect={(id) => {
+        setPreview(false);
+        tools.select(id);
+      }}
+      showWalkable={showWalkable}
+      onShowWalkable={setShowWalkable}
+    />
+  );
+
   const drawingCursor = tools.tool.mode === "select" ? undefined : "crosshair";
 
   return (
@@ -197,7 +268,7 @@ function LoadedEditor({ eventId, initialDraft, initialNotice, active }) {
         <div className="fp-toolbar">
           <button type="button" className="fp-secondary" onClick={() => step("undo")} disabled={!history.past.length}>Undo</button>
           <button type="button" className="fp-secondary" onClick={() => step("redo")} disabled={!history.future.length}>Redo</button>
-          <button type="button" className="fp-secondary" aria-pressed={preview} onClick={togglePreview}>Preview</button>
+          <button type="button" className="fp-secondary" onClick={togglePreview}>{preview ? "Edit shapes" : "See finished map"}</button>
           <label><input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} /> Snap to grid</label>
           <span className={`fp-save ${autosave.status === "error" ? "is-error" : ""}`} role="status">
             {SAVE_TEXT[autosave.status]}
@@ -233,15 +304,10 @@ function LoadedEditor({ eventId, initialDraft, initialNotice, active }) {
         >
           {(scale) => (
             <>
-              <VenueSvg
-                features={tools.shown}
-                width={map.width}
-                height={map.height}
-                scale={scale}
-                tracing={!preview}
-                problemIds={preview ? undefined : problemIds}
-              />
-              {!preview && check && showWalkable && <WalkableLayer nav={check.nav} />}
+              {preview
+                ? <VenueSvg features={features} width={map.width} height={map.height} scale={scale} />
+                : <TracingSvg features={tools.shown} scale={scale} problemIds={problemIds} />}
+              {check && showWalkable && <WalkableLayer nav={check.nav} />}
               {check && routePoints && <RouteLine points={routePoints} scale={scale} />}
               {!preview && tools.shownSelected && (
                 <SelectionHandles feature={tools.shownSelected} scale={scale} activePoint={tools.activePoint} />
@@ -257,8 +323,10 @@ function LoadedEditor({ eventId, initialDraft, initialNotice, active }) {
       <aside className="map-sidebar fp-sidebar">
         {preview ? (
           <>
-            <p className="fp-help">This is how the finished map will look. Press Preview again to keep editing.</p>
+            <p className="fp-help">This is what visitors will see. Choose “Edit shapes” to fix a name, a type or a position.</p>
+            {autoPanel}
             {check && <RoutePanel nav={check.nav} features={features} metersPerUnit={metersPerUnit} onRoute={setRoutePoints} />}
+            {publishPanel}
           </>
         ) : (
           <>
@@ -272,7 +340,8 @@ function LoadedEditor({ eventId, initialDraft, initialNotice, active }) {
                 </div>
               </section>
             )}
-            <SelectionPanel tools={tools} onDuplicate={duplicate} />
+            {autoPanel}
+            <SelectionPanel tools={tools} features={features} onDuplicate={duplicate} />
             <ToolPanel tools={tools} />
             <IssuesPanel issues={issues} onSelect={tools.select} />
             <ScalePanel
@@ -290,18 +359,7 @@ function LoadedEditor({ eventId, initialDraft, initialNotice, active }) {
                 tools.setTool({ mode: "select" });
               }}
             />
-            <PublishPanel
-              check={check}
-              busy={publishing.busy}
-              notice={publishing.notice}
-              versions={versions}
-              onCheck={checkNow}
-              onPublish={publishNow}
-              onRestore={restore}
-              onSelect={tools.select}
-              showWalkable={showWalkable}
-              onShowWalkable={setShowWalkable}
-            />
+            {publishPanel}
             {check && <RoutePanel nav={check.nav} features={features} metersPerUnit={metersPerUnit} onRoute={setRoutePoints} />}
             <RouteSettings
               nav={navSettings}

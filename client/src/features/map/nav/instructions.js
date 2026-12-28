@@ -15,6 +15,20 @@ const turnBetween = ([ax, ay], [bx, by]) => {
   return { side, text: `turn ${side}` };
 };
 
+/** Only the bends worth saying aloud: a curve becomes one or two turns instead of many. */
+export const mainBends = (points, tolerance = 22) => {
+  if (points.length < 3) return points;
+  const [[ax, ay], [bx, by]] = [points[0], points[points.length - 1]];
+  const length = Math.hypot(bx - ax, by - ay);
+  let [worst, index] = [0, 0];
+  points.forEach(([x, y], i) => {
+    const d = length ? Math.abs((bx - ax) * (ay - y) - (ax - x) * (by - ay)) / length : Math.hypot(x - ax, y - ay);
+    if (d > worst) [worst, index] = [d, i];
+  });
+  if (worst <= tolerance) return [points[0], points[points.length - 1]];
+  return [...mainBends(points.slice(0, index + 1), tolerance).slice(0, -1), ...mainBends(points.slice(index), tolerance)];
+};
+
 const capitalize = (text) => text[0].toUpperCase() + text.slice(1);
 
 /**
