@@ -26,6 +26,8 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
+      - key: BREVO_API_KEY # sends sign-up codes over HTTPS; the SMTP_HOST, USER and PASS values are then not needed
+        sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT # the free plan blocks 25, 465 and 587; use 2525

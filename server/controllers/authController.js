@@ -1,10 +1,10 @@
 const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
-const nodemailer = require("nodemailer");
 
 const User = require("../models/user");
 const PendingSignup = require("../models/pendingSignup");
 const { signJwt } = require("../services/jwt");
+const { sendSignupCode, EmailError } = require("../services/mailer");
 
 const OTP_EXPIRY_MINUTES = 10;
 const JWT_EXPIRY = "7d";
@@ -28,48 +28,6 @@ const publicUser = (user) => ({
   city: user.city,
   organizerStatus: user.organizerStatus,
 });
-
-const getMailer = () => {
-  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS } = process.env;
-  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) return null;
-  return nodemailer.createTransport({
-    host: SMTP_HOST,
-    port: Number(SMTP_PORT || 587),
-    secure: String(SMTP_PORT || 587) === "465",
-    auth: { user: SMTP_USER, pass: SMTP_PASS },
-    connectionTimeout: 10000, // a blocked port should fail quickly, not hang the sign-up form
-  });
-};
-
-const sendOtpEmail = async (email, name, otp) => {
-  const transporter = getMailer();
-  const fromAddress = process.env.SMTP_FROM || process.env.SMTP_USER || "WAHAP <no-reply@wahap.local>";
-
-  if (!transporter) {
-    // Codes must not end up in a public server's logs.
-    if (process.env.RENDER) throw new Error("Email is not configured (SMTP_HOST, SMTP_USER, SMTP_PASS).");
-    console.log(`[DEV] OTP for ${email}: ${otp}`);
-    return { delivery: "console" };
-  }
-
-  await transporter.sendMail({
-    from: fromAddress,
-    to: email,
-    subject: "Verify your WAHAP account",
-    text: `Hi ${name},\n\nYour WAHAP verification code is ${otp}. It expires in ${OTP_EXPIRY_MINUTES} minutes.\n\nIf you did not request this, you can ignore this email.`,
-    html: `
-      <div style="font-family:Arial,sans-serif;line-height:1.6;color:#1f2937;">
-        <h2 style="margin:0 0 12px;">Verify your WAHAP account</h2>
-        <p>Hi ${name},</p>
-        <p>Your verification code is:</p>
-        <div style="display:inline-block;padding:14px 20px;border-radius:10px;background:#111827;color:#fff;font-size:22px;letter-spacing:4px;font-weight:700;">${otp}</div>
-        <p style="margin:16px 0 0;">This code expires in ${OTP_EXPIRY_MINUTES} minutes.</p>
-      </div>
-    `,
-  });
-
-  return { delivery: "email" };
-};
 
 // ─── controllers ─────────────────────────────────────────────────────────────
 
@@ -119,7 +77,7 @@ exports.signup = async (req, res) => {
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
 
-    const deliveryInfo = await sendOtpEmail(normalizedEmail, name.trim(), otp);
+    const deliveryInfo = await sendSignupCode({ to: normalizedEmail, name: name.trim(), code: otp, minutes: OTP_EXPIRY_MINUTES });
 
     return res.status(200).json({
       success: true,
@@ -129,6 +87,10 @@ exports.signup = async (req, res) => {
       delivery: deliveryInfo.delivery,
     });
   } catch (error) {
+    if (error instanceof EmailError) {
+      console.error("Sign-up code not sent:", error.message);
+      return res.status(503).json({ success: false, message: "We could not send your verification code. Please try again later." });
+    }
     console.error("Signup error:", error);
     return res.status(500).json({ success: false, message: "Server error during signup." });
   }
