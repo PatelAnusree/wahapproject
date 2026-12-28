@@ -8,13 +8,13 @@ const pathOf = (shape) => {
 };
 
 const COLORS = {
-  floor: "#dfe5ec",
+  floor: "#dfeae8",
   corridor: "#ffffff",
-  corridorEdge: "#b6c2d0",
-  tracedCorridor: "#bfdbfe", // White would be invisible on most floor plans.
-  wall: "#334155",
-  obstacle: "#94a3b8",
-  obstacleEdge: "#64748b",
+  corridorEdge: "#a9c2bf",
+  tracedCorridor: "#a8d8d5", // White would be invisible on most floor plans.
+  wall: "#06363b",
+  obstacle: "#7d9c9a",
+  obstacleEdge: "#456a6e",
   restricted: "#dc2626",
 };
 
@@ -34,7 +34,7 @@ const Entrance = ({ shape, entrance }) => {
   const along = [-outward[1] * half, outward[0] * half];
   const tip = [point[0] + outward[0] * 7, point[1] + outward[1] * 7];
   const base = (sign) => `${point[0] + sign * along[0]} ${point[1] + sign * along[1]}`;
-  return <path className="vs-entrance" d={`M${base(1)} L${tip[0]} ${tip[1]} L${base(-1)} Z`} fill="#0f172a" />;
+  return <path className="vs-entrance" d={`M${base(1)} L${tip[0]} ${tip[1]} L${base(-1)} Z`} fill="#06363b" />;
 };
 
 /** Icon and name, sized to the place and left out when too small to read. */
@@ -46,10 +46,10 @@ const PlaceLabel = ({ feature, scale }) => {
   const showText = name && text * scale >= 6;
   if (icon * scale < 7) return null;
   return (
-    <g textAnchor="middle" pointerEvents="none" fontFamily="'Outfit', sans-serif">
+    <g textAnchor="middle" pointerEvents="none" fontFamily="var(--font)">
       <text x={x} y={showText ? y - icon * 0.12 : y + icon * 0.35} fontSize={icon}>{placeStyle(feature.placeType).icon}</text>
       {showText && (
-        <text x={x} y={y + text * 1.35} fontSize={text} fontWeight="700" fill="#0f172a">{name}</text>
+        <text x={x} y={y + text * 1.35} fontSize={text} fontWeight="700" fill="#06363b">{name}</text>
       )}
     </g>
   );

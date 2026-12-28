@@ -1,158 +1,100 @@
-import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import axios from "axios";
+import { FaEdit, FaMapMarkedAlt, FaPlus, FaTrash } from "react-icons/fa";
 import API_URL from "../config";
+import EventImage from "../components/EventImage";
 import { authHeaders } from "../context/AuthContext";
-import { useAuth } from "../context/AuthContext";
-import { FaPlus, FaMapMarkedAlt, FaTrash, FaEdit, FaCalendarAlt, FaClock, FaCheck, FaTimes } from "react-icons/fa";
+import { formatTypeLabel } from "../constants/eventTypes";
+import { isPast, longDate } from "../utils/events";
+import "./AdminDashboard.css";
 
-const statusColors = {
-  approved: { bg: "#d1fae5", color: "#065f46", label: "Approved" },
-  pending:  { bg: "#fef3c7", color: "#92400e", label: "Pending Review" },
-  rejected: { bg: "#fee2e2", color: "#991b1b", label: "Rejected" },
-};
+const STATUS_LABELS = { approved: "Public", pending: "Waiting for review", rejected: "Not approved" };
 
 function OrganizerDashboard() {
   const [events, setEvents] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const navigate = useNavigate();
-  const { user, isLoggedIn, role, loading: authLoading } = useAuth();
+  const [status, setStatus] = useState("loading");
+  const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (!authLoading && (!isLoggedIn || (role !== "organizer" && role !== "admin"))) {
-      navigate("/signin");
-    }
-  }, [authLoading, isLoggedIn, role, navigate]);
-
-  const fetchEvents = async () => {
+  const load = useCallback(async () => {
+    setStatus("loading");
     try {
-      const res = await axios.get(`${API_URL}/api/events/my/events`, {
-        headers: authHeaders(),
-      });
-      setEvents(res.data);
+      const { data } = await axios.get(`${API_URL}/api/events/my/events`, { headers: authHeaders() });
+      setEvents(data);
+      setStatus("ready");
     } catch (err) {
-      console.error("Fetch organizer events error:", err);
-    } finally {
-      setLoading(false);
+      console.error("Failed to load my events:", err);
+      setStatus("error");
     }
-  };
-
+  }, []);
   useEffect(() => {
-    if (isLoggedIn && (role === "organizer" || role === "admin")) {
-      fetchEvents();
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoggedIn, role]);
+    load();
+  }, [load]);
 
-  const handleDelete = async (id) => {
-    if (!window.confirm("Delete this event? This cannot be undone.")) return;
+  const remove = async (event) => {
+    if (!window.confirm(`Delete “${event.name}” with its map and comments? This cannot be undone.`)) return;
+    setError("");
     try {
-      await axios.delete(`${API_URL}/api/events/${id}`, { headers: authHeaders() });
-      setEvents((prev) => prev.filter((e) => e._id !== id));
+      await axios.delete(`${API_URL}/api/events/${event._id}`, { headers: authHeaders() });
+      setEvents((list) => list.filter(({ _id }) => _id !== event._id));
     } catch (err) {
-      console.error("Delete error:", err);
-      alert("Could not delete event.");
+      console.error("Failed to delete the event:", err);
+      setError(`“${event.name}” could not be deleted. Please try again.`);
     }
   };
-
-  const getImageSource = (path) => {
-    if (!path || path.includes("placeholder")) {
-      return "https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&q=80&w=400";
-    }
-    if (path.startsWith("http")) return path;
-    return `${API_URL}/${path.replace(/\\/g, "/")}`;
-  };
-
-  if (authLoading || loading) return <div style={{ padding: 40, textAlign: "center" }}>Loading dashboard...</div>;
 
   return (
-    <div style={{ minHeight: "100vh", background: "#f8fafc", padding: "40px 20px" }}>
-      <div style={{ maxWidth: 1100, margin: "0 auto" }}>
-        {/* Header */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32 }}>
-          <div>
-            <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, color: "#111827" }}>{role === "admin" ? "My Events" : "Organizer Dashboard"}</h1>
-            <p style={{ margin: "6px 0 0", color: "#6b7280", fontSize: 14 }}>Welcome, {user?.name}. Manage your events below.</p>
-          </div>
-          <button
-            onClick={() => navigate("/organizer/create")}
-            style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 20px", background: "linear-gradient(135deg,#ff0844,#ff5e3a)", color: "#fff", border: "none", borderRadius: 8, fontWeight: 700, cursor: "pointer", fontSize: 14 }}
-          >
-            <FaPlus /> New Event
-          </button>
+    <main className="page">
+      <div className="page-head">
+        <div>
+          <h1>My events</h1>
+          <p>Edit your events and draw the maps your visitors follow.</p>
         </div>
-
-        {/* Events grid */}
-        {events.length === 0 ? (
-          <div style={{ textAlign: "center", padding: "80px 20px", background: "#fff", borderRadius: 16, boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
-            <FaCalendarAlt size={48} color="#d1d5db" />
-            <h2 style={{ marginTop: 16, color: "#374151" }}>No events yet</h2>
-            <p style={{ color: "#6b7280" }}>Create your first event and submit it for admin approval.</p>
-            <button onClick={() => navigate("/organizer/create")} style={{ marginTop: 16, padding: "10px 24px", background: "#ff0844", color: "#fff", border: "none", borderRadius: 8, fontWeight: 700, cursor: "pointer" }}>
-              Create Event
-            </button>
-          </div>
-        ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 20 }}>
-            {events.map((event) => {
-              const st = statusColors[event.status] || statusColors.pending;
-              return (
-                <div key={event._id} style={{ background: "#fff", borderRadius: 14, boxShadow: "0 2px 12px rgba(0,0,0,0.07)", overflow: "hidden" }}>
-                  <img
-                    src={getImageSource(event.eventImage)}
-                    alt={event.name}
-                    style={{ width: "100%", height: 160, objectFit: "cover" }}
-                    onError={(e) => { e.target.src = "https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?auto=format&fit=crop&q=80&w=400"; }}
-                  />
-                  <div style={{ padding: 16 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
-                      <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "#111827", flex: 1 }}>{event.name}</h3>
-                      <span style={{ marginLeft: 8, padding: "3px 10px", borderRadius: 20, background: st.bg, color: st.color, fontSize: 11, fontWeight: 600, whiteSpace: "nowrap" }}>
-                        {event.status === "pending" ? <><FaClock style={{ marginRight: 3 }} />Pending</> : event.status === "approved" ? <><FaCheck style={{ marginRight: 3 }} />Approved</> : <><FaTimes style={{ marginRight: 3 }} />Rejected</>}
-                      </span>
-                    </div>
-                    <p style={{ margin: "0 0 12px", fontSize: 13, color: "#6b7280" }}>{event.city} · {event.type}</p>
-                    {event.status === "rejected" && event.statusNote && (
-                      <p style={{ margin: "0 0 10px", fontSize: 12, color: "#991b1b", background: "#fee2e2", padding: "6px 10px", borderRadius: 6 }}>
-                        Note: {event.statusNote}
-                      </p>
-                    )}
-                    <div style={{ display: "flex", gap: 8 }}>
-                      <button onClick={() => navigate(`/organizer/map/${event._id}`)} style={btnStyle("#4f46e5")}>
-                        <FaMapMarkedAlt /> Map
-                      </button>
-                      <button onClick={() => navigate(`/organizer/edit/${event._id}`)} style={btnStyle("#059669")}>
-                        <FaEdit /> Edit
-                      </button>
-                      <button onClick={() => handleDelete(event._id)} style={btnStyle("#dc2626")}>
-                        <FaTrash />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+        <Link className="btn is-primary" to="/organizer/create"><FaPlus aria-hidden="true" /> Create event</Link>
       </div>
-    </div>
+
+      {error && <p className="notice is-error" role="alert">{error}</p>}
+      {status === "loading" && <p className="loading" role="status">Loading your events…</p>}
+      {status === "error" && (
+        <div className="empty" role="alert">
+          <h2>Your events could not be loaded</h2>
+          <p>Check your connection, then try again.</p>
+          <button type="button" className="btn is-primary" onClick={load}>Try again</button>
+        </div>
+      )}
+      {status === "ready" && !events.length && (
+        <div className="empty">
+          <h2>Create your first event</h2>
+          <p>Add the details, then draw the venue map. An admin reviews it before it is public.</p>
+          <Link className="btn is-primary" to="/organizer/create">Create event</Link>
+        </div>
+      )}
+      {status === "ready" && events.length > 0 && (
+        <div className="ad-events">
+          {events.map((event) => (
+            <article key={event._id} className="ad-event">
+              <EventImage event={event} />
+              <div className="ad-event-body">
+                <h3><Link to={`/event/${event._id}`}>{event.name}</Link></h3>
+                <p>{longDate(event)}</p>
+                <p>{formatTypeLabel(event.type)}, {event.city}</p>
+                {event.status === "rejected" && event.statusNote && <p className="ad-note">Reason: {event.statusNote}</p>}
+              </div>
+              <div className="ad-badges">
+                <span className={`badge is-${event.status}`}>{STATUS_LABELS[event.status] || STATUS_LABELS.pending}</span>
+                {isPast(event) && <span className="badge">Past</span>}
+              </div>
+              <div className="ad-actions">
+                <Link className="btn is-small" to={`/organizer/map/${event._id}`}><FaMapMarkedAlt aria-hidden="true" /> Map</Link>
+                <Link className="btn is-small" to={`/organizer/edit/${event._id}`}><FaEdit aria-hidden="true" /> Edit</Link>
+                <button type="button" className="btn is-small is-danger" aria-label={`Delete ${event.name}`} title="Delete" onClick={() => remove(event)}><FaTrash aria-hidden="true" /></button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </main>
   );
 }
-
-const btnStyle = (bg) => ({
-  flex: 1,
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: 5,
-  padding: "7px 10px",
-  background: bg,
-  color: "#fff",
-  border: "none",
-  borderRadius: 6,
-  cursor: "pointer",
-  fontSize: 12,
-  fontWeight: 600,
-});
 
 export default OrganizerDashboard;

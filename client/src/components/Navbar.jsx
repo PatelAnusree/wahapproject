@@ -1,278 +1,223 @@
-import React, { useState, useEffect, useRef } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
-import {
-  FaMapMarkerAlt,
-  FaSearch,
-  FaQrcode,
-  FaChevronDown,
-} from "react-icons/fa";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { FaBars, FaChevronDown, FaMapMarkerAlt, FaQrcode, FaSearch, FaTimes } from "react-icons/fa";
+import CityDialog from "./CityDialog";
+import Logo from "./Logo";
 import { useAuth, authHeaders } from "../context/AuthContext";
+import { ALL_CITIES, CITIES, getCity, onCityChange, setCity } from "../constants/cities";
 import API_URL from "../config";
 import "./Navbar.css";
 
-const CITIES = ["Hyderabad", "Mumbai", "Delhi", "Bangalore", "Pune", "Chennai", "Kolkata"];
 // Each role's own pages. "Dashboard" always means the signed-in person's own dashboard.
 const LINKS = {
   user: [{ to: "/profile", label: "Profile" }],
   organizer: [
     { to: "/organizer", label: "Dashboard" },
-    { to: "/organizer/create", label: "Create Event" },
+    { to: "/organizer/create", label: "Create event" },
     { to: "/profile", label: "Profile" },
   ],
   admin: [
     { to: "/admin", label: "Admin Dashboard" },
-    { to: "/organizer", label: "My Events" },
+    { to: "/organizer", label: "My events" },
     { to: "/admin/banners", label: "Banners" },
     { to: "/profile", label: "Profile" },
   ],
 };
 
-const CITY_STORAGE_KEY = "wahap_selected_city";
+/** Resolves to the name of the city the browser says we are in. */
+const locateCity = () =>
+  new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error("This browser cannot share your location. Choose a city instead."));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      async ({ coords }) => {
+        try {
+          const res = await fetch(`${API_URL}/api/location/reverse?lat=${coords.latitude}&lng=${coords.longitude}`);
+          const { city } = await res.json();
+          if (!city) throw new Error();
+          resolve(city);
+        } catch {
+          reject(new Error("Your city could not be found. Choose one instead."));
+        }
+      },
+      () => reject(new Error("Location is turned off for this site. Choose a city instead."))
+    );
+  });
 
 function Navbar() {
-  const [search, setSearch] = useState("");
-  const [selectedCity, setSelectedCity] = useState(
-    () => localStorage.getItem(CITY_STORAGE_KEY) || "All"
-  );
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isDetecting, setIsDetecting] = useState(false);
-  const [showCityModal, setShowCityModal] = useState(false);
-
-  const dropdownRef = useRef(null);
+  const [params] = useSearchParams();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
-
   const { isLoggedIn, role, user, logout, refreshUser } = useAuth();
 
-  const buildEventsUrl = (nextSearch = search, nextCity = selectedCity) => {
-    const query = new URLSearchParams();
+  const onEvents = pathname === "/events";
+  const urlSearch = onEvents ? params.get("query") || "" : "";
+  const [search, setSearch] = useState(urlSearch);
+  const [city, setShownCity] = useState(getCity);
+  const [cityOpen, setCityOpen] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState("");
+  const [askCity, setAskCity] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const cityRef = useRef(null);
+
+  useEffect(() => onCityChange(() => setShownCity(getCity())), []);
+  useEffect(() => setSearch(urlSearch), [urlSearch]);
+  useEffect(() => {
+    setMenuOpen(false);
+    setCityOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!cityOpen) return undefined;
+    const onDown = (e) => !cityRef.current?.contains(e.target) && setCityOpen(false);
+    const onKey = (e) => e.key === "Escape" && setCityOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [cityOpen]);
+
+  const showEvents = (nextSearch, { replace = false } = {}) => {
+    // Keeps the type filter while searching within the events page.
+    const query = new URLSearchParams(onEvents ? params : undefined);
+    query.delete("city");
     if (nextSearch.trim()) query.set("query", nextSearch.trim());
-    if (nextCity && nextCity !== "All") query.set("city", nextCity);
-    return `/events${query.toString() ? `?${query.toString()}` : ""}`;
+    else query.delete("query");
+    navigate(`/events${query.toString() ? `?${query}` : ""}`, { replace });
   };
 
-  const applyCitySelection = async (city) => {
-    const resolvedCity = city || "All";
-    setSelectedCity(resolvedCity);
-    localStorage.setItem(CITY_STORAGE_KEY, resolvedCity);
-    setIsDropdownOpen(false);
-
+  const chooseCity = async (nextCity, { open = true } = {}) => {
+    setCity(nextCity);
+    setCityOpen(false);
+    setLocationError("");
     if (isLoggedIn) {
       try {
         await fetch(`${API_URL}/api/auth/profile`, {
           method: "PUT",
           headers: { "Content-Type": "application/json", ...authHeaders() },
-          body: JSON.stringify({ city: resolvedCity }),
+          body: JSON.stringify({ city: nextCity }),
         });
         refreshUser();
       } catch (err) {
-        console.error("Failed to save city in user profile:", err);
+        console.error("Failed to save the city:", err);
       }
     }
-
-    navigate(buildEventsUrl(search, resolvedCity));
+    if (open) showEvents(search);
   };
 
-  // Close dropdowns on outside click
+  // Ask once after signing in. Admins manage every city, so they are not asked.
   useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setIsDropdownOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  // Ask for location permission on login if user city is not set
-  useEffect(() => {
-    // Admins manage every city, so they are not asked to choose one.
-    if (isLoggedIn && user && role !== "admin" && !user.city) {
-      if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          async (pos) => {
-            const { latitude: lat, longitude: lng } = pos.coords;
-            try {
-              const res = await fetch(`${API_URL}/api/location/reverse?lat=${lat}&lng=${lng}`);
-              const data = await res.json();
-              if (data.city) {
-                await applyCitySelection(data.city);
-              } else {
-                setShowCityModal(true);
-              }
-            } catch (err) {
-              console.error("Error auto-detecting location:", err);
-              setShowCityModal(true);
-            }
-          },
-          (err) => {
-            console.warn("Location permission denied/failed:", err);
-            setShowCityModal(true);
-          }
-        );
-      } else {
-        setShowCityModal(true);
-      }
-    }
+    if (!isLoggedIn || !user || role === "admin" || user.city) return;
+    locateCity().then((found) => chooseCity(found, { open: false }), () => setAskCity(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoggedIn, user]);
 
-  const handleSearchChange = (e) => {
-    const value = e.target.value;
-    setSearch(value);
-    navigate(buildEventsUrl(value, selectedCity));
-  };
-
-  const detectLocation = () => {
-    if (!navigator.geolocation) {
-      alert("Geolocation not supported");
-      return;
+  const useMyLocation = async () => {
+    setLocating(true);
+    setLocationError("");
+    try {
+      await chooseCity(await locateCity());
+    } catch (error) {
+      setLocationError(error.message);
+    } finally {
+      setLocating(false);
     }
-    setIsDetecting(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const { latitude: lat, longitude: lng } = pos.coords;
-        try {
-          const res = await fetch(`${API_URL}/api/location/reverse?lat=${lat}&lng=${lng}`);
-          const data = await res.json();
-          if (data.city) {
-            applyCitySelection(data.city);
-          } else {
-            alert("Select location manually");
-          }
-        } catch {
-          alert("Error detecting location");
-        }
-        setIsDetecting(false);
-        setIsDropdownOpen(false);
-      },
-      () => {
-        alert("Location permission denied");
-        setIsDetecting(false);
-      }
-    );
   };
 
-  const handleLogout = () => {
-    logout();
-    navigate("/");
-  };
+  const closeCityDialog = useCallback(() => setAskCity(false), []);
+  const linkClass = ({ isActive }) => `nav-link ${isActive ? "is-current" : ""}`;
 
   return (
     <>
-      <nav className="navbar">
-        {/* LEFT */}
-        <div className="nav-left">
-          <Link to="/" className="logo">WAHAP</Link>
+      <header className="nav">
+        <div className="nav-inner">
+          <Link to="/" className="nav-logo"><Logo /></Link>
 
-          {/* Search bar on the left */}
-          {role !== "admin" && (
-            <form className="nav-search" onSubmit={(e) => e.preventDefault()}>
-              <FaSearch className="search-icon" />
+          {role !== "admin" && pathname !== "/" && (
+            <form
+              className={`nav-search ${onEvents ? "is-events" : ""}`}
+              role="search"
+              onSubmit={(e) => {
+                e.preventDefault();
+                showEvents(search);
+              }}
+            >
+              <FaSearch aria-hidden="true" />
               <input
-                type="text"
-                placeholder="Search events..."
+                type="search"
+                aria-label="Search events"
+                placeholder="Search events"
                 value={search}
-                onChange={handleSearchChange}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  if (onEvents) showEvents(e.target.value, { replace: true });
+                }}
               />
             </form>
           )}
-        </div>
 
-        {/* RIGHT */}
-        <div className="nav-right">
-          {/* LOCATION */}
-          <div className="location-box" ref={dropdownRef}>
-            <div
-              className="location-display"
-              onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-            >
-              <FaMapMarkerAlt />
-              <span>{selectedCity}</span>
-              <FaChevronDown />
-            </div>
-            {isDropdownOpen && (
-              <div className="location-dropdown">
-                <div className="dropdown-item" onClick={detectLocation}>
-                  {isDetecting ? "Detecting..." : "📍 Use My Location"}
-                </div>
-                <div className="dropdown-item" onClick={() => applyCitySelection("All")}>
-                  All Cities
-                </div>
-                {CITIES.map((city) => (
-                  <div
-                    key={city}
-                    className="dropdown-item"
-                    onClick={() => applyCitySelection(city)}
-                  >
-                    {city}
-                  </div>
+          <div className="nav-city" ref={cityRef}>
+            <button type="button" className="nav-link" aria-expanded={cityOpen} onClick={() => setCityOpen(!cityOpen)}>
+              <FaMapMarkerAlt aria-hidden="true" />
+              <span><span className="visually-hidden">City: </span>{city === ALL_CITIES ? "All cities" : city}</span>
+              <FaChevronDown aria-hidden="true" size={12} />
+            </button>
+            {cityOpen && (
+              <div className="nav-city-list">
+                <button type="button" onClick={useMyLocation} disabled={locating}>{locating ? "Finding your city…" : "Use my location"}</button>
+                {locationError && <p role="alert">{locationError}</p>}
+                {[ALL_CITIES, ...CITIES].map((name) => (
+                  <button key={name} type="button" aria-current={name === city || undefined} onClick={() => chooseCity(name)}>
+                    {name === ALL_CITIES ? "All cities" : name}
+                  </button>
                 ))}
               </div>
             )}
           </div>
 
-          {/* Role-specific nav links placed on the right after location */}
-          <div className="nav-links">
-            {!isLoggedIn && (
-              <Link to="/signin" className="nav-link">Login/Register</Link>
-            )}
+          <button type="button" className="nav-menu-button" aria-expanded={menuOpen} aria-controls="nav-menu" onClick={() => setMenuOpen(!menuOpen)}>
+            {menuOpen ? <FaTimes aria-hidden="true" /> : <FaBars aria-hidden="true" />}
+            <span className="visually-hidden">Menu</span>
+          </button>
 
-            {isLoggedIn && (
+          <nav id="nav-menu" className={`nav-menu ${menuOpen ? "is-open" : ""}`} aria-label="Main">
+            <NavLink to="/events" end className={linkClass}>Events</NavLink>
+            {isLoggedIn ? (
               <>
-                {(LINKS[role] || LINKS.user).map(({ to, label }) => (
-                  <NavLink key={to} to={to} end className={({ isActive }) => `nav-link ${isActive ? "is-current" : ""}`}>
-                    {label}
-                  </NavLink>
-                ))}
-                <button onClick={handleLogout} className="nav-link logout-btn-inline">Logout</button>
-              </>
-            )}
-          </div>
-
-          {/* QR — logged-in users only */}
-          {isLoggedIn && (
-            <button className="qr-btn" onClick={() => navigate("/scan-qr")}>
-              <FaQrcode /> Scan QR
-            </button>
-          )}
-
-          {/* Greeting */}
-          {isLoggedIn && user && (
-            <span className="user-greeting" style={{ fontSize: 13, fontWeight: 600, color: "#475569", marginLeft: 4 }}>
-              Hi, {user.name?.split(" ")[0]}
-            </span>
-          )}
-        </div>
-      </nav>
-
-      {/* City selection modal overlay */}
-      {showCityModal && (
-        <div className="city-modal-overlay">
-          <div className="city-modal-card">
-            <h3>Select Your City</h3>
-            <p>Please select a city to see customized events and updates.</p>
-            <div className="city-modal-buttons">
-              {CITIES.map((city) => (
+                {(LINKS[role] || LINKS.user).map(({ to, label }) => <NavLink key={to} to={to} end className={linkClass}>{label}</NavLink>)}
+                <NavLink to="/scan-qr" className={linkClass}><FaQrcode aria-hidden="true" /> Scan QR</NavLink>
+                {user && <span className="nav-hello">Hi, {user.name?.split(" ")[0]}</span>}
                 <button
-                  key={city}
-                  className="city-modal-btn"
-                  onClick={async () => {
-                    await applyCitySelection(city);
-                    setShowCityModal(false);
+                  type="button"
+                  className="nav-link"
+                  onClick={() => {
+                    logout();
+                    navigate("/");
                   }}
                 >
-                  {city}
+                  Log out
                 </button>
-              ))}
-            </div>
-            <button
-              className="city-modal-skip"
-              onClick={() => setShowCityModal(false)}
-            >
-              Skip for now
-            </button>
-          </div>
+              </>
+            ) : (
+              <Link to="/signin" className="btn is-primary is-small">Sign in</Link>
+            )}
+          </nav>
         </div>
+      </header>
+
+      {askCity && (
+        <CityDialog
+          onClose={closeCityDialog}
+          onChoose={(name) => {
+            setAskCity(false);
+            chooseCity(name, { open: false });
+          }}
+        />
       )}
     </>
   );

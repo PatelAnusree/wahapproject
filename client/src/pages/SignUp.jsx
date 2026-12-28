@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import API_URL from "../config";
 import { useAuth } from "../context/AuthContext";
-import "./Auth.css";
+import AuthLayout from "../components/AuthLayout";
 
 function SignUp() {
   const [formData, setFormData] = useState({ name: "", email: "", phone: "", password: "", confirmPassword: "" });
@@ -10,7 +10,6 @@ function SignUp() {
   const [verificationStep, setVerificationStep] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
 
   const navigate = useNavigate();
   const { login } = useAuth();
@@ -23,7 +22,6 @@ function SignUp() {
   const handleSignUp = async (e) => {
     e.preventDefault();
     setError("");
-    setSuccessMessage("");
 
     // Client-side validation
     if (!verificationStep) {
@@ -60,134 +58,57 @@ function SignUp() {
 
       if (!verificationStep && data.requiresVerification) {
         setVerificationStep(true);
-        setSuccessMessage(data.message || "Verification code sent to your email.");
       } else if (verificationStep && data.token) {
         login(data.token, data.user);
-        navigate("/");
+        const pendingMap = sessionStorage.getItem("pendingMapRedirect");
+        sessionStorage.removeItem("pendingMapRedirect");
+        navigate(pendingMap ? `/event/${pendingMap}` : "/");
       }
     } catch {
-      setError("Error connecting to server. Please try again.");
+      setError("Could not reach the server. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
   };
 
+  const field = (name, label, props) => (
+    <label className="field">
+      <span>{label}</span>
+      <input className="input" name={name} value={formData[name]} onChange={handleChange} required {...props} />
+    </label>
+  );
+
   return (
-    <div className="auth-container">
-      <div className="auth-card">
-        <div className="auth-header">
-          <Link to="/" style={{ textDecoration: "none" }}>
-            <div className="auth-logo">WAHAP</div>
-          </Link>
-          <h2 className="auth-title">Create Account</h2>
-          <p className="auth-subtitle">Join us to get real-time event updates</p>
-        </div>
-
-        <div className="auth-form">
-          {error && (
-            <div className="auth-error-banner">{error}</div>
-          )}
-          {successMessage && (
-            <div className="auth-success-banner">{successMessage}</div>
-          )}
-
-          <form onSubmit={handleSignUp}>
-            {!verificationStep ? (
-              <>
-                <div className="auth-input-group">
-                  <label>Full Name</label>
-                  <input
-                    type="text"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleChange}
-                    placeholder="Your full name"
-                    required
-                  />
-                </div>
-                <div className="auth-input-group">
-                  <label>Email Address</label>
-                  <input
-                    type="email"
-                    name="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    placeholder="you@example.com"
-                    required
-                  />
-                </div>
-                <div className="auth-input-group">
-                  <label>Phone Number</label>
-                  <input
-                    type="tel"
-                    name="phone"
-                    value={formData.phone}
-                    onChange={handleChange}
-                    placeholder="+91 9876543210"
-                    required
-                  />
-                </div>
-                <div className="auth-input-group">
-                  <label>Password</label>
-                  <input
-                    type="password"
-                    name="password"
-                    value={formData.password}
-                    onChange={handleChange}
-                    placeholder="At least 6 characters"
-                    required
-                  />
-                </div>
-                <div className="auth-input-group">
-                  <label>Confirm Password</label>
-                  <input
-                    type="password"
-                    name="confirmPassword"
-                    value={formData.confirmPassword}
-                    onChange={handleChange}
-                    placeholder="Repeat your password"
-                    required
-                  />
-                </div>
-              </>
-            ) : (
-              <div className="auth-input-group">
-                <label>Verification Code</label>
-                <input
-                  type="text"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
-                  placeholder="Enter the 6-digit code from your email"
-                  required
-                  autoFocus
-                />
-              </div>
-            )}
-
-            <button type="submit" className="auth-button" disabled={loading}>
-              {loading
-                ? verificationStep ? "Verifying..." : "Sending Code..."
-                : verificationStep ? "Verify & Create Account" : "Sign Up"}
-            </button>
-
-            {verificationStep && (
-              <button
-                type="button"
-                className="auth-button"
-                style={{ marginTop: 8, background: "transparent", color: "#6366f1", border: "1px solid #6366f1" }}
-                onClick={() => { setVerificationStep(false); setSuccessMessage(""); setOtp(""); }}
-              >
-                ← Back to sign up
-              </button>
-            )}
-          </form>
-        </div>
-
-        <div className="auth-footer">
-          Already have an account? <Link to="/signin">Sign In here</Link>
-        </div>
-      </div>
-    </div>
+    <AuthLayout
+      title={verificationStep ? "Check your email" : "Create an account"}
+      intro={verificationStep
+        ? `Enter the 6-digit code sent to ${formData.email.trim()}. It can take a minute to arrive.`
+        : <>Already have one? <Link to="/signin">Sign in</Link></>}
+    >
+      {error && <p className="notice is-error" role="alert">{error}</p>}
+      <form className="stack" onSubmit={handleSignUp}>
+        {verificationStep ? (
+          <label className="field">
+            <span>Code</span>
+            <input className="input" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value)} required autoFocus />
+          </label>
+        ) : (
+          <>
+            {field("name", "Full name", { autoComplete: "name" })}
+            {field("email", "Email", { type: "email", autoComplete: "email" })}
+            {field("phone", "Phone number", { type: "tel", autoComplete: "tel" })}
+            {field("password", "Password (6 characters or more)", { type: "password", autoComplete: "new-password", minLength: 6 })}
+            {field("confirmPassword", "Repeat the password", { type: "password", autoComplete: "new-password" })}
+          </>
+        )}
+        <button type="submit" className="btn is-primary is-wide" disabled={loading}>
+          {verificationStep ? (loading ? "Checking the code…" : "Create account") : loading ? "Sending the code…" : "Send me a code"}
+        </button>
+        {verificationStep && (
+          <button type="button" className="btn is-wide" onClick={() => { setVerificationStep(false); setError(""); setOtp(""); }}>Change my details</button>
+        )}
+      </form>
+    </AuthLayout>
   );
 }
 

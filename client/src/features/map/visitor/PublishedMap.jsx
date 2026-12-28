@@ -38,9 +38,9 @@ function MapDrawing({ geometry, bounds, route, selected, focus, onSelect }) {
   const fitAll = useCallback(() => {
     map.invalidateSize({ animate: false });
     map.setMinZoom(-10);
-    const whole = map.getBoundsZoom(bounds, false, L.point(16, 16));
+    const whole = map.getBoundsZoom(bounds, false, L.point(16, 72));
     map.setMinZoom(whole - 0.5);
-    map.fitBounds(bounds, { padding: [8, 8], animate: false });
+    map.fitBounds(bounds, { paddingTopLeft: [8, 8], paddingBottomRight: [8, 64], animate: false });
     updateScale();
   }, [map, bounds, updateScale]);
 
@@ -70,7 +70,7 @@ function MapDrawing({ geometry, bounds, route, selected, focus, onSelect }) {
         <polygon
           points={shapePoints(selected.shape).map((point) => point.join()).join(" ")}
           fill="none"
-          stroke="#ff0844"
+          stroke="#c81d64"
           strokeWidth={4 / scale}
           strokeLinejoin="round"
           pointerEvents="none"
@@ -163,11 +163,11 @@ function PublishedMap({ eventId, map, fullView }) {
       <aside className="pm-panel" ref={panelRef} aria-label="Places and directions">
         {selected ? (
           <section>
-            <button type="button" className="pm-link" onClick={() => select(null)}>← All places</button>
+            <button type="button" className="pm-link" onClick={() => select(null)}>All places</button>
             <h3>{placeStyle(selected.placeType).icon} {featureName(selected)}</h3>
             <p className="pm-muted">
               {placeStyle(selected.placeType).label}
-              {visited.includes(selected.stallId) && " · ✔ Visited"}
+              {visited.includes(selected.stallId) && ", visited"}
             </p>
             <div className="pm-row">
               <button type="button" className="pm-button is-primary" onClick={() => directionsTo(selected.id)}>Directions</button>

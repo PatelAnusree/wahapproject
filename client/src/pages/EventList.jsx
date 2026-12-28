@@ -1,143 +1,109 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import API_URL from "../config";
-import "./EventList.css";
+import EventCard, { EventCardsLoading } from "../components/EventCard";
+import { ALL_CITIES, getCity, onCityChange, setCity } from "../constants/cities";
+import { EVENT_TYPES, formatTypeLabel, normalizeType } from "../constants/eventTypes";
+import { byDate } from "../utils/events";
 
 function EventList() {
-
+  const [params, setParams] = useSearchParams();
+  const [chosenCity, setChosenCity] = useState(getCity);
   const [events, setEvents] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [params] = useSearchParams();
-  const navigate = useNavigate();
+  const [status, setStatus] = useState("loading");
 
-  // Extract filters from URL
-  const city = params.get("city") || localStorage.getItem("wahap_selected_city") || "";
-  const type = params.get("type") || "";
+  const city = params.get("city") || chosenCity;
+  const type = normalizeType(params.get("type") || "");
   const search = params.get("query") || "";
 
-  // Fetch events when params change
-  useEffect(() => {
-    const fetchEvents = async () => {
-      setLoading(true);
-      try {
-        const queryParams = new URLSearchParams();
-        if (city && city !== "All") queryParams.set("city", city);
-        if (type) queryParams.set("type", type);
-        if (search) queryParams.set("query", search);
+  useEffect(() => onCityChange(() => setChosenCity(getCity())), []);
 
-        const res = await axios.get(
-          `${API_URL}/api/events${queryParams.toString() ? `?${queryParams.toString()}` : ""}`
-        );
-        setEvents(res.data);
-      } catch (err) {
-        console.error("Failed to fetch events:", err);
-        setEvents([]);
-      } finally {
-        setLoading(false);
+  const load = useCallback(() => {
+    let current = true;
+    const query = new URLSearchParams();
+    if (city !== ALL_CITIES) query.set("city", city);
+    if (type) query.set("type", type);
+    if (search) query.set("query", search);
+    axios.get(`${API_URL}/api/events${query.toString() ? `?${query}` : ""}`).then(
+      ({ data }) => {
+        if (!current) return; // An answer to an earlier search must not replace this one.
+        setEvents([...data].sort(byDate));
+        setStatus("ready");
+      },
+      (err) => {
+        if (!current) return;
+        console.error("Failed to load events:", err);
+        setStatus("error");
       }
+    );
+    return () => {
+      current = false;
     };
-
-    fetchEvents();
-
-    const handleDataChanged = () => {
-      fetchEvents();
-    };
-
-    window.addEventListener("wahap_data_changed", handleDataChanged);
-    return () => window.removeEventListener("wahap_data_changed", handleDataChanged);
   }, [city, type, search]);
 
-  const formatImageUrl = (path) => {
-    if (!path) return "https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&q=80&w=400";
-    if (path.startsWith("http")) return path;
-    return `${API_URL}/${path.replace(/\\/g, "/")}`;
+  useEffect(() => {
+    setStatus("loading");
+    const cancel = load();
+    window.addEventListener("wahap_data_changed", load);
+    return () => {
+      cancel();
+      window.removeEventListener("wahap_data_changed", load);
+    };
+  }, [load]);
+
+  const chooseType = (value) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set("type", value);
+    else next.delete("type");
+    setParams(next);
+  };
+  const showEverything = () => {
+    setCity(ALL_CITIES);
+    setParams({});
   };
 
-  const formatDate = (startDate, endDate) => {
-    if (!startDate) return "TBA";
-    const start = new Date(startDate);
-    if (Number.isNaN(start.getTime())) return "TBA";
-
-    if (!endDate || startDate === endDate) {
-      // Single day event: "Sat, 11 Apr"
-      return start.toLocaleDateString("en-IN", {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-      });
-    }
-
-    const end = new Date(endDate);
-    if (Number.isNaN(end.getTime())) {
-      return start.toLocaleDateString("en-IN", {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-      });
-    }
-
-    if (start.getTime() === end.getTime()) {
-      // Single day event: "Sat, 11 Apr"
-      return start.toLocaleDateString("en-IN", {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-      });
-    }
-
-    // Multi-day event
-    const startMonth = start.getMonth();
-    const endMonth = end.getMonth();
-    const startYear = start.getFullYear();
-    const endYear = end.getFullYear();
-
-    if (startMonth === endMonth && startYear === endYear) {
-      // Same month: "10-11 Apr"
-      const monthStr = start.toLocaleDateString("en-IN", { month: "short" });
-      return `${start.getDate()}-${end.getDate()} ${monthStr}`;
-    } else {
-      // Different months: "10 Apr - 13 May"
-      const startStr = start.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-      const endStr = end.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-      return `${startStr} - ${endStr}`;
-    }
-  };
+  const filtered = type || search || city !== ALL_CITIES;
+  const title = `${type ? formatTypeLabel(type) : "Events"}${city === ALL_CITIES ? "" : ` in ${city}`}`;
+  const known = EVENT_TYPES.some(({ value }) => value === type);
 
   return (
-    <div className="event-page">
-      {loading && <div className="loading-overlay">✨ Discovering nearby events...</div>}
-
-      {/* Cards */}
-      <div className="cards">
-
-        {events.map((event) => (
-
-          <div
-            key={event._id}
-            className="card"
-            onClick={() => navigate(`/event/${event._id}`)}
-          >
-            <div className="event-poster-wrap">
-              <img
-                src={formatImageUrl(event.eventImage || event.bannerImage)}
-                alt={event.name}
-                className="card-img"
-              />
-              <div className="event-bottom-strip">{formatDate(event.date, event.endDate)}</div>
-            </div>
-
-            <div className="card-info">
-              <h4>{event.name}</h4>
-              <p className="city">{event.type}</p>
-            </div>
-
-          </div>
-
-        ))}
-
+    <main className="page">
+      <div className="page-head">
+        <div>
+          <h1>{title}</h1>
+          <p role="status">
+            {status === "ready" && `${events.length} ${events.length === 1 ? "event" : "events"}${search ? ` for “${search}”` : ""}`}
+            {status === "loading" && "Loading…"}
+          </p>
+        </div>
+        <label className="field">
+          <span>Type</span>
+          <select className="input" value={type} onChange={(e) => chooseType(e.target.value)}>
+            <option value="">All types</option>
+            {type && !known && <option value={type}>{formatTypeLabel(type)}</option>}
+            {EVENT_TYPES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
       </div>
-    </div>
+
+      {status === "loading" && <EventCardsLoading />}
+      {status === "error" && (
+        <div className="empty" role="alert">
+          <h2>Events could not be loaded</h2>
+          <p>Check your connection, then try again.</p>
+          <button type="button" className="btn is-primary" onClick={() => { setStatus("loading"); load(); }}>Try again</button>
+        </div>
+      )}
+      {status === "ready" && !events.length && (
+        <div className="empty">
+          <h2>{filtered ? "No events match" : "No events yet"}</h2>
+          <p>{filtered ? "Try another word, type or city." : "New events appear here as soon as they are approved."}</p>
+          {filtered && <button type="button" className="btn is-primary" onClick={showEverything}>Show all events</button>}
+        </div>
+      )}
+      {status === "ready" && events.length > 0 && <div className="event-grid">{events.map((event) => <EventCard key={event._id} event={event} />)}</div>}
+    </main>
   );
 }
 

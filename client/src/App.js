@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 
 import Home from "./pages/Home";
@@ -5,8 +6,8 @@ import EventList from "./pages/EventList";
 import EventDetails from "./pages/Eventdetails";
 import EventMap from "./pages/EventMap";
 import AdminDashboard from "./pages/AdminDashboard";
-import AdminCreateEvent from "./pages/Admincreateevent";
-import AdminEditEvent from "./pages/AdminEditEvent";
+import EventCreate from "./pages/EventCreate";
+import EventEdit from "./pages/EventEdit";
 import AdminMapEditor from "./pages/AdminMapeditor";
 import QrScanner from "./pages/QrScanner";
 import ManagerBanners from "./pages/ManagerBanners";
@@ -15,8 +16,6 @@ import SignUp from "./pages/SignUp";
 import Profile from "./pages/Profile";
 import BecomeOrganizer from "./pages/BecomeOrganizer";
 import OrganizerDashboard from "./pages/OrganizerDashboard";
-import OrganizerCreateEvent from "./pages/OrganizerCreateEvent";
-import OrganizerEditEvent from "./pages/OrganizerEditEvent";
 
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
@@ -65,6 +64,10 @@ function AppContent() {
   // The map pages use the whole screen and have their own way back.
   const hideNavbarFooter = /^\/(event\/[^/]+\/map|(admin|organizer)\/map\/)/.test(location.pathname);
 
+  useEffect(() => {
+    window.scrollTo?.(0, 0);
+  }, [location.pathname]);
+
   return (
     <>
       {!hideNavbarFooter && <Navbar />}
@@ -84,14 +87,14 @@ function AppContent() {
 
         {/* Organizer dashboard */}
         <Route path="/organizer" element={<RequireOrganizerOrAdmin><OrganizerDashboard /></RequireOrganizerOrAdmin>} />
-        <Route path="/organizer/create" element={<RequireOrganizerOrAdmin><OrganizerCreateEvent /></RequireOrganizerOrAdmin>} />
-        <Route path="/organizer/edit/:id" element={<RequireOrganizerOrAdmin><RequireEventManager><OrganizerEditEvent /></RequireEventManager></RequireOrganizerOrAdmin>} />
+        <Route path="/organizer/create" element={<RequireOrganizerOrAdmin><EventCreate /></RequireOrganizerOrAdmin>} />
+        <Route path="/organizer/edit/:id" element={<RequireOrganizerOrAdmin><RequireEventManager><EventEdit /></RequireEventManager></RequireOrganizerOrAdmin>} />
         <Route path="/organizer/map/:eventId" element={<RequireOrganizerOrAdmin><RequireEventManager><AdminMapEditor /></RequireEventManager></RequireOrganizerOrAdmin>} />
 
         {/* Admin only */}
         <Route path="/admin" element={<RequireRole role="admin"><AdminDashboard /></RequireRole>} />
-        <Route path="/admin/create" element={<RequireRole role="admin"><AdminCreateEvent /></RequireRole>} />
-        <Route path="/admin/edit/:id" element={<RequireRole role="admin"><AdminEditEvent /></RequireRole>} />
+        <Route path="/admin/create" element={<RequireRole role="admin"><EventCreate /></RequireRole>} />
+        <Route path="/admin/edit/:id" element={<RequireRole role="admin"><EventEdit /></RequireRole>} />
         <Route path="/admin/map/:eventId" element={<RequireRole role="admin"><AdminMapEditor /></RequireRole>} />
         <Route path="/admin/banners" element={<RequireRole role="admin"><ManagerBanners /></RequireRole>} />
 

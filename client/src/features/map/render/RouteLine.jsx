@@ -16,7 +16,7 @@ function RouteLine({ points, scale }) {
   return (
     <g pointerEvents="none" fill="none" strokeLinecap="round" strokeLinejoin="round">
       <polyline points={line} stroke="#ffffff" strokeWidth={11 / scale} />
-      <polyline points={line} stroke="#ff0844" strokeWidth={7 / scale} />
+      <polyline points={line} stroke="#c81d64" strokeWidth={7 / scale} />
       {arrows.map(({ x, y, angle }, i) => (
         <path
           key={i}
@@ -27,7 +27,7 @@ function RouteLine({ points, scale }) {
         />
       ))}
       <circle cx={start[0]} cy={start[1]} r={8 / scale} fill="#ffffff" stroke="#15803d" strokeWidth={4 / scale} />
-      <circle cx={end[0]} cy={end[1]} r={8 / scale} fill="#ff0844" stroke="#ffffff" strokeWidth={3 / scale} />
+      <circle cx={end[0]} cy={end[1]} r={8 / scale} fill="#c81d64" stroke="#ffffff" strokeWidth={3 / scale} />
     </g>
   );
 }

@@ -26,7 +26,7 @@ function VenueMap({ eventId, fullView = false }) {
     return (
       <div className="vm-notice" role="alert">
         <p>The venue map could not be loaded.</p>
-        <button type="button" className="vm-action-btn" onClick={load}>Try again</button>
+        <button type="button" className="btn is-small" onClick={load}>Try again</button>
       </div>
     );
   }
