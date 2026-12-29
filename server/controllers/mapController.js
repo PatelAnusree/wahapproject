@@ -138,8 +138,8 @@ exports.getPublishedMap = async (req, res) => {
   const version =
     event.activeMapVersionId && (await VenueMapVersion.findById(event.activeMapVersionId).select("version").lean());
   if (!version) {
-    // Events made with the older marker editor get a map drawn from their markers.
-    const map = buildMarkerMap(await Stall.find({ eventId: String(event._id), archivedAt: null }).lean());
+    // Without a floor plan, the map is drawn from the list of places.
+    const map = buildMarkerMap(await Stall.find({ eventId: String(event._id), archivedAt: null }).lean(), event);
     if (!map) throw new HttpError(404, "MAP_NOT_PUBLISHED", "This event has no published map yet.");
     res.set("Cache-Control", "private, no-cache");
     return res.json({ success: true, map: { version: 0, fromMarkers: true, geometry: map.geometry, nav: publicNav(map.nav) } });

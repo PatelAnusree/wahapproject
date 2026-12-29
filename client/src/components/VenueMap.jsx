@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import LegacyVenueMap from "./LegacyVenueMap";
 import PublishedMap from "../features/map/visitor/PublishedMap";
 import { fetchPublishedMap } from "../features/map/visitor/visitorApi";
 import "./VenueMap.css";
 
-/** The organizer's published map, or the older marker map for events that have not published one. */
+/** The organizer's published map, or the one drawn from the event's list of places. */
 function VenueMap({ eventId, fullView = false }) {
   const [state, setState] = useState({ status: "loading" });
 
@@ -32,7 +31,7 @@ function VenueMap({ eventId, fullView = false }) {
   }
   return state.map
     ? <PublishedMap key={`${eventId}-${state.map.version}`} eventId={eventId} map={state.map} fullView={fullView} />
-    : <LegacyVenueMap eventId={eventId} fullView={fullView} />;
+    : <div className="vm-notice">The organizer has not added a map for this event yet.</div>;
 }
 
 export default VenueMap;

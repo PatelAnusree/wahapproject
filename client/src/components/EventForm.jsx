@@ -11,7 +11,7 @@ export const EMPTY_EVENT = {
 const IMAGES = [
   { key: "eventImage", label: "Card picture", help: "Shown in event lists. Portrait works best, such as 800 × 1000." },
   { key: "bannerImage", label: "Wide picture", help: "Shown at the top of the event page, such as 1600 × 900." },
-  { key: "layoutImage", label: "Floor plan", help: "You trace stalls and walkways over it in the map editor." },
+  { key: "layoutImage", label: "Floor plan", help: "The venue map is made from this picture. You check it before visitors see it." },
 ];
 
 function ImageField({ label, help, value, onChange }) {
