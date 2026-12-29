@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { useSearchParams } from "react-router-dom";
 import API_URL from "../config";
-import EventCard, { EventCardsLoading } from "../components/EventCard";
+import { EventCardsLoading, EventGrid } from "../components/EventCard";
 import { ALL_CITIES, getCity, onCityChange, setCity } from "../constants/cities";
 import { EVENT_TYPES, formatTypeLabel, normalizeType } from "../constants/eventTypes";
 import { byDate } from "../utils/events";
@@ -102,7 +102,7 @@ function EventList() {
           {filtered && <button type="button" className="btn is-primary" onClick={showEverything}>Show all events</button>}
         </div>
       )}
-      {status === "ready" && events.length > 0 && <div className="event-grid">{events.map((event) => <EventCard key={event._id} event={event} />)}</div>}
+      {status === "ready" && events.length > 0 && <EventGrid key={`${city}${type}`} events={events} />}
     </main>
   );
 }

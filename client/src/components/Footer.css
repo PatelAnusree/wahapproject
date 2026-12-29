@@ -1,16 +1,27 @@
 .footer { background: var(--ink); color: var(--white); }
-.footer-inner { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 40px 32px; max-width: calc(var(--page-max) + 2 * var(--gutter)); margin: 0 auto; padding: 56px var(--gutter) 32px; }
-.footer-about p { max-width: 32ch; margin-top: 16px; color: #c4d9d7; }
-.footer h2 { margin-bottom: 8px; font-size: 1.125rem; font-weight: 650; font-stretch: 100%; }
-.footer ul { margin: 0; padding: 0; list-style: none; }
-.footer li a { display: inline-block; padding: 6px 0; color: #c4d9d7; text-decoration: none; }
-.footer li a:hover { color: var(--white); text-decoration: underline; }
+.footer-inner { max-width: calc(var(--page-max) + 2 * var(--gutter)); margin: 0 auto; padding: 64px var(--gutter) 28px; }
 .footer :focus-visible { outline-color: var(--marigold); }
-.footer-social { display: flex; gap: 4px; margin-left: -11px; }
-.footer .footer-social a { display: grid; width: 44px; height: 44px; padding: 0; place-items: center; font-size: 1.25rem; }
-.footer-end { max-width: calc(var(--page-max) + 2 * var(--gutter)); margin: 0 auto; padding: 0 var(--gutter) 32px; color: #9dbab8; font-size: 0.9375rem; }
 
-@media (max-width: 860px) {
-  .footer-inner { grid-template-columns: 1fr 1fr; padding-top: 40px; }
-  .footer-about { grid-column: 1 / -1; }
+/* The cities are the navigation, set as one sentence. */
+.footer-cities { max-width: 24ch; color: #8fb3b1; font-size: clamp(2rem, 4.6vw, 3.5rem); font-weight: 650; font-stretch: 78%; line-height: 1.16; letter-spacing: -0.01em; text-wrap: pretty; }
+.footer-cities a {
+  padding-bottom: 0.02em; color: var(--white); text-decoration: none;
+  background: linear-gradient(var(--marigold), var(--marigold)) 0 94% / 0 3px no-repeat; transition: background-size 0.28s var(--ease);
+}
+.footer-cities a:hover, .footer-cities a:focus-visible { background-size: 100% 3px; }
+
+.footer-base { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; margin-top: 56px; padding-top: 20px; border-top: 1px solid #2b5a5e; }
+.footer-base .footer-logo { font-size: 1.25rem; }
+.footer-base .logo-mark { width: 28px; height: 28px; }
+.footer-base nav { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.footer-base nav a { display: inline-flex; align-items: center; min-height: 44px; color: #d3e2e1; text-decoration: none; }
+.footer-base nav a:hover { color: var(--white); text-decoration: underline; }
+.footer-base small { margin-left: auto; color: #9dbab8; font-size: 0.9375rem; }
+
+@media (min-width: 900px) { .footer-cities { max-width: 30ch; } }
+@media (max-width: 720px) {
+  .footer-inner { padding-top: 44px; }
+  .footer-base { align-items: flex-start; flex-direction: column; margin-top: 36px; }
+  .footer-base nav { display: grid; grid-template-columns: auto auto; }
+  .footer-base small { margin: 0; }
 }
