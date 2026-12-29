@@ -59,11 +59,21 @@ test("opens without a layout in the address, and shows names as text", async () 
 test("a refused delete keeps the stall and says why", async () => {
   jest.spyOn(axios, "delete").mockRejectedValue({ response: { data: { message: "Not allowed" } } });
   open();
-  fireEvent.click(await screen.findByText("<img src=x>"));
-  fireEvent.click(await screen.findByText(/Delete/));
-  await waitFor(() => expect(window.alert).toHaveBeenCalledWith("Not allowed"));
+  fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Not allowed");
   expect(sentToken(axios.delete.mock.calls[0][1])).toBe("Bearer token-1");
   expect(screen.getAllByText("<img src=x>").length).toBeGreaterThan(0);
+});
+
+test("a new place is added beside the one it was put near", async () => {
+  const post = jest.spyOn(axios, "post").mockResolvedValue({ data: {} });
+  open();
+  fireEvent.change(await screen.findByLabelText("Where"), { target: { value: "s1" } });
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: " Chai Point " } });
+  fireEvent.change(screen.getByLabelText("Type"), { target: { value: "food" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add to the map" }));
+  await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue(""));
+  expect(post.mock.calls[0][1]).toEqual({ eventId: "e1", name: "Chai Point", type: "food", x: 18.5, y: 12.5 });
 });
 
 test("uploads a floor plan and shows server errors", async () => {

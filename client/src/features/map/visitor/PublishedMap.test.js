@@ -38,17 +38,17 @@ beforeEach(() => {
 });
 const open = () => render(<AuthProvider><VenueMap eventId="e1" fullView /></AuthProvider>);
 
-test("shows the published map, not the old grid, with every place listed", async () => {
+test("shows the published map with every place listed", async () => {
   open();
   const list = within(await screen.findByRole("complementary")).getByRole("list");
   expect(within(list).getAllByRole("button").map((b) => b.textContent)).toEqual(["Main Entry", "Tea House", "<b>Books</b>"]);
   expect(axios.get.mock.calls.some(([url]) => url.includes("/api/stalls/"))).toBe(false);
 });
 
-test("falls back to the old map only when nothing is published", async () => {
+test("says so when the event has no map yet", async () => {
   mapReply = () => Promise.reject({ response: { status: 404, data: { code: "MAP_NOT_PUBLISHED" } } });
   open();
-  expect(await screen.findByText("Old marker")).toBeInTheDocument();
+  expect(await screen.findByText(/has not added a map/)).toBeInTheDocument();
 });
 
 test("a failed load can be retried and is not mistaken for the old map", async () => {

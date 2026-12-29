@@ -31,7 +31,7 @@ function EventCreate() {
         headers: { "Content-Type": "multipart/form-data", ...authHeaders() },
       });
       window.dispatchEvent(new Event("wahap_data_changed"));
-      navigate(`/${isAdmin ? "admin" : "organizer"}/map/${data.event._id}`);
+      navigate(`/${isAdmin ? "admin" : "organizer"}/map/${data.event._id}`, { state: { openPlan: Boolean(images.layoutImage?.file || images.layoutImage?.url?.trim()) } });
     } catch (err) {
       console.error(err);
       setError(err.response?.data?.message || "The event could not be created. Check your connection and try again.");
@@ -50,7 +50,7 @@ function EventCreate() {
       </div>
       <EventForm
         values={values} onChange={setValues} images={images} onImages={setImages} onSubmit={submit}
-        busy={busy} error={error} submitLabel="Create event and draw the map" busyLabel="Creating the event…"
+        busy={busy} error={error} submitLabel="Create event and make the map" busyLabel="Creating the event…"
       />
     </main>
   );
