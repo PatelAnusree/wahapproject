@@ -244,8 +244,11 @@ function LiveMapEditor({ eventId }) {
 /** What visitors see now: the published map, or the older marker map with its simple editor. */
 function LiveTab({ eventId }) {
   const [map, setMap] = useState(undefined);
+  const [editing, setEditing] = useState(false);
   useEffect(() => {
+    if (editing) return undefined;
     let current = true;
+    setMap(undefined);
     fetchPublishedMap(eventId).then(
       (published) => current && setMap(published),
       () => current && setMap(false)
@@ -253,14 +256,29 @@ function LiveTab({ eventId }) {
     return () => {
       current = false;
     };
-  }, [eventId]);
+  }, [eventId, editing]);
 
+  if (editing) {
+    return (
+      <>
+        <p style={{ margin: "0 20px 12px" }}><button type="button" className="btn is-small is-primary" onClick={() => setEditing(false)}>Done, show the map</button></p>
+        <LiveMapEditor eventId={eventId} />
+      </>
+    );
+  }
   if (map === undefined) return <div className="fp-state">Loading map…</div>;
   if (map === false) return <div className="fp-state" role="alert">The map could not be loaded. Check your connection and open this tab again.</div>;
   if (!map) return <LiveMapEditor eventId={eventId} />;
   return (
     <div className="live-published">
-      <p>This is version {map.version}, exactly as visitors see it. To change it, open “Floor plan (draft)” and publish again.</p>
+      {map.fromMarkers ? (
+        <p>
+          This is what visitors see. It was drawn from the places you added. For a map that matches your real venue, upload its layout in “Floor plan (draft)”.{" "}
+          <button type="button" className="btn is-small" onClick={() => setEditing(true)}>Add or remove places</button>
+        </p>
+      ) : (
+        <p>This is version {map.version}, exactly as visitors see it. To change it, open “Floor plan (draft)” and publish again.</p>
+      )}
       <div className="live-published-map"><PublishedMap eventId={eventId} map={map} fullView /></div>
     </div>
   );

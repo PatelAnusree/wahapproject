@@ -4,6 +4,7 @@ const VenueMapDraft = require("../models/venueMapDraft");
 const VenueMapVersion = require("../models/venueMapVersion");
 const { findVisibleEvent } = require("../services/eventAccess");
 const { checkDraft, publishDraft } = require("../services/map/publishMap");
+const { buildMarkerMap } = require("../services/map/markerMap");
 const HttpError = require("../services/httpError");
 const storage = require("../services/storage");
 const { LAYOUT_TYPES, detectMime, inspectImage, readDimensions } = require("../services/imageFile");
@@ -136,7 +137,13 @@ exports.getPublishedMap = async (req, res) => {
   const event = await findVisibleEvent(req.params.eventId, req.user);
   const version =
     event.activeMapVersionId && (await VenueMapVersion.findById(event.activeMapVersionId).select("version").lean());
-  if (!version) throw new HttpError(404, "MAP_NOT_PUBLISHED", "This event has no published map yet.");
+  if (!version) {
+    // Events made with the older marker editor get a map drawn from their markers.
+    const map = buildMarkerMap(await Stall.find({ eventId: String(event._id), archivedAt: null }).lean());
+    if (!map) throw new HttpError(404, "MAP_NOT_PUBLISHED", "This event has no published map yet.");
+    res.set("Cache-Control", "private, no-cache");
+    return res.json({ success: true, map: { version: 0, fromMarkers: true, geometry: map.geometry, nav: publicNav(map.nav) } });
+  }
 
   // A version never changes, so its id is enough to know whether the browser's copy is current.
   res.set({ ETag: `"map-${version._id}"`, "Cache-Control": "private, no-cache" });
