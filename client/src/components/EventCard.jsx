@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import EventImage from "./EventImage";
 import { formatTypeLabel } from "../constants/eventTypes";
@@ -19,11 +20,27 @@ function EventCard({ event, featured = false }) {
   );
 }
 
-export const EventCardsLoading = () => (
-  <div className="event-grid" role="status">
-    <span className="visually-hidden">Loading events…</span>
-    {[1, 2, 3, 4].map((key) => <div key={key} className="event-image event-loading" />)}
-  </div>
+/** Few events get wide cards that fill the row; many get a poster wall. */
+export const EventGrid = ({ events }) => (
+  <div className={`event-grid ${events.length < 4 ? "is-few" : ""}`}>{events.map((event) => <EventCard key={event._id} event={event} />)}</div>
 );
+
+const SLOW = 4000;
+
+export function EventCardsLoading() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <div role="status">
+      <p className={slow ? "event-slow" : "visually-hidden"}>{slow ? "Still loading. The first visit after a quiet spell can take up to a minute." : "Loading events…"}</p>
+      <div className="event-grid is-few">
+        {[1, 2, 3].map((key) => <div key={key}><div className="event-image event-loading" /><div className="event-loading is-line" /><div className="event-loading is-line is-short" /></div>)}
+      </div>
+    </div>
+  );
+}
 
 export default EventCard;

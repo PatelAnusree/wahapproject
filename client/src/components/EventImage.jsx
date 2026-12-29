@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { EVENT_TYPES, formatTypeLabel, normalizeType } from "../constants/eventTypes";
+import { stockPhoto } from "../constants/eventPhotos";
 import { imageUrl } from "../utils/events";
 import "./EventCard.css";
 
@@ -17,13 +18,30 @@ const designOf = (type) => {
   return { tone: TONES[n % TONES.length], route: ROUTES[n % ROUTES.length] };
 };
 
-/** An event's picture. Without one, or if it fails to load, a poster made from the event's type. */
+/** An event's picture: its own, then a stock photo for its type, then a drawn poster. */
 function EventImage({ event, paths, alt = "", className = "" }) {
-  const src = (paths || [event.eventImage, event.bannerImage]).map(imageUrl).find(Boolean) || "";
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [src]);
+  const own = (paths || [event.eventImage, event.bannerImage]).map(imageUrl).find(Boolean) || "";
+  const stock = stockPhoto(event);
+  const [failed, setFailed] = useState([]);
+  const [loaded, setLoaded] = useState("");
+  useEffect(() => setFailed([]), [own, stock]);
 
-  if (src && !failed) return <img className={`event-image ${className}`} src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} />;
+  const src = [own, stock].find((url) => url && !failed.includes(url));
+  if (src) {
+    return (
+      <span className={`event-image ${loaded === src ? "is-loaded" : ""} ${className}`}>
+        <img
+          key={src}
+          src={src}
+          alt={src === own ? alt : ""}
+          loading="lazy"
+          ref={(img) => img?.complete && img.naturalWidth > 0 && loaded !== src && setLoaded(src)}
+          onLoad={() => setLoaded(src)}
+          onError={() => setFailed((list) => [...list, src])}
+        />
+      </span>
+    );
+  }
   const { tone, route } = designOf(event.type);
   return (
     <span className={`event-image event-poster is-${tone} ${className}`} aria-hidden="true">

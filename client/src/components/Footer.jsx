@@ -1,52 +1,38 @@
-import { FaInstagram, FaLinkedin, FaTwitter } from "react-icons/fa";
+import { Fragment } from "react";
 import { Link } from "react-router-dom";
 import Logo from "./Logo";
-import { formatTypeLabel } from "../constants/eventTypes";
+import { useAuth } from "../context/AuthContext";
+import { CITIES } from "../constants/cities";
 import "./Footer.css";
 
-const TYPES = ["music", "comedy", "fest", "workshop", "exhibition"];
-const SOCIAL = [
-  { href: "https://instagram.com/wahap_official", label: "Instagram", Icon: FaInstagram },
-  { href: "https://twitter.com/wahap_live", label: "Twitter", Icon: FaTwitter },
-  { href: "https://linkedin.com/company/wahap-events", label: "LinkedIn", Icon: FaLinkedin },
-];
+const EMAIL = "wahap123@gmail.com";
 
 function Footer() {
+  const { role } = useAuth();
+  const manages = role === "organizer" || role === "admin";
   return (
     <footer className="footer">
       <div className="footer-inner">
-        <div className="footer-about">
-          <div className="footer-logo"><Logo /></div>
-          <p>Events across India, with a map for every step once you are inside.</p>
-        </div>
-        <nav aria-label="Events by type">
-          <h2>Find events</h2>
-          <ul>
-            <li><Link to="/events">All events</Link></li>
-            {TYPES.map((type) => <li key={type}><Link to={`/events?type=${type}`}>{formatTypeLabel(type)}</Link></li>)}
-          </ul>
-        </nav>
-        <nav aria-label="More from WAHAP">
-          <h2>At the venue</h2>
-          <ul>
-            <li><Link to="/scan-qr">Scan a QR code</Link></li>
-            <li><Link to="/become-organizer">Organize an event</Link></li>
-          </ul>
-        </nav>
-        <div>
-          <h2>Contact</h2>
-          <ul>
-            <li><a href="mailto:wahap123@gmail.com">wahap123@gmail.com</a></li>
-            <li><a href="tel:+919876543210">+91 98765 43210</a></li>
-            <li className="footer-social">
-              {SOCIAL.map(({ href, label, Icon }) => (
-                <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={`WAHAP on ${label}`}><Icon aria-hidden="true" /></a>
-              ))}
-            </li>
-          </ul>
+        <p className="footer-cities">
+          What’s on in{" "}
+          {CITIES.map((city, i) => (
+            <Fragment key={city}>
+              {i > 0 && (i === CITIES.length - 1 ? " and " : ", ")}
+              <Link to={`/events?city=${city}`}>{city}</Link>
+            </Fragment>
+          ))}
+        </p>
+        <div className="footer-base">
+          <Link to="/" className="footer-logo"><Logo /></Link>
+          <nav aria-label="Footer">
+            <Link to="/events">All events</Link>
+            <Link to="/scan-qr">Scan a QR code</Link>
+            <Link to={manages ? "/organizer" : "/become-organizer"}>{manages ? "Your events" : "Host an event"}</Link>
+            <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
+          </nav>
+          <small>© {new Date().getFullYear()} WAHAP</small>
         </div>
       </div>
-      <p className="footer-end">© {new Date().getFullYear()} WAHAP</p>
     </footer>
   );
 }

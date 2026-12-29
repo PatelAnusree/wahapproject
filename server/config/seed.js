@@ -175,7 +175,7 @@ const seedData = async () => {
         ageLimit: "16+",
         language: "Telugu/English/Hindi",
         aboutEvent: "Open mic night featuring new comedians.",
-        eventImage: "https://images.unsplash.com/photo-1572177191856-3cde618dee1f?w=800&q=80",
+        eventImage: "https://images.unsplash.com/photo-1475721027785-f74eccf877e2?auto=format&fit=crop&w=1200&q=75",
         layoutImage: "https://images.unsplash.com/photo-1478720568477-152d9b164e26?w=800&q=80",
         createdBy: "Admin"
       },
@@ -191,7 +191,7 @@ const seedData = async () => {
         ageLimit: "All Ages",
         language: "English/Telugu",
         aboutEvent: "College fest with VR games, archery, squid game challenge and food stalls.",
-        eventImage: "https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?w=800&q=80",
+        eventImage: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1200&q=75",
         layoutImage: "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=800&q=80",
         createdBy: "Admin"
       }

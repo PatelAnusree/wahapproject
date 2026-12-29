@@ -3,16 +3,18 @@ import { Link, useNavigate } from "react-router-dom";
 import { FaChevronLeft, FaChevronRight } from "react-icons/fa";
 import axios from "axios";
 import API_URL from "../config";
-import EventCard, { EventCardsLoading } from "../components/EventCard";
+import EventCard, { EventCardsLoading, EventGrid } from "../components/EventCard";
 import VenueDemo from "../components/VenueDemo";
 import { useAuth } from "../context/AuthContext";
 import { ALL_CITIES, CITIES, getCity, onCityChange, setCity } from "../constants/cities";
 import { formatTypeLabel, normalizeType } from "../constants/eventTypes";
 import { DEFAULT_HERO_BANNERS, fetchHeroBanners } from "../constants/heroBanners";
 import { byDate } from "../utils/events";
+import { useInView } from "../utils/useInView";
 import "./Home.css";
 
 const SHOWN = 9;
+const BANNER_TIME = 6000;
 
 function Hero() {
   const navigate = useNavigate();
@@ -59,6 +61,7 @@ function Hero() {
 function Banners() {
   const [banners, setBanners] = useState(DEFAULT_HERO_BANNERS);
   const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     fetchHeroBanners().then(
@@ -70,19 +73,46 @@ function Banners() {
     );
   }, []);
 
+  useEffect(() => {
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (paused || still || banners.length < 2) return undefined;
+    const timer = setTimeout(() => setIndex((index + 1) % banners.length), BANNER_TIME);
+    return () => clearTimeout(timer);
+  }, [banners, index, paused]);
+
   const step = (by) => setIndex((index + by + banners.length) % banners.length);
-  const banner = banners[index];
-  if (!banner) return null;
+  if (!banners.length) return null;
   return (
-    <section className="banners" aria-label="Featured">
-      <img src={banner.image} alt={banner.alt} />
+    <section
+      className="banners" aria-label="Featured"
+      onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}
+    >
+      {banners.map(({ _id, id, image, alt }, i) => (
+        <img key={_id || id} className={i === index ? "is-shown" : ""} src={image} alt={i === index ? alt : ""} aria-hidden={i !== index} />
+      ))}
       {banners.length > 1 && (
         <div className="banners-controls">
           <button type="button" aria-label="Previous picture" onClick={() => step(-1)}><FaChevronLeft /></button>
-          <span aria-live="polite">{index + 1} of {banners.length}</span>
+          <span aria-live={paused ? "polite" : "off"}>{index + 1} of {banners.length}</span>
           <button type="button" aria-label="Next picture" onClick={() => step(1)}><FaChevronRight /></button>
         </div>
       )}
+    </section>
+  );
+}
+
+/** Three steps joined by the same line the map draws. */
+function OnTheDay() {
+  const [ref, seen] = useInView();
+  return (
+    <section className={`page home-day ${seen ? "is-seen" : ""}`} ref={ref}>
+      <h2>On the day</h2>
+      <ol className="home-steps">
+        <li><h3>Scan the event’s QR code</h3><p>It opens the event on your phone. You can also find it by name.</p></li>
+        <li><h3>Say where you want to go</h3><p>Search the venue map for a stall, food, restrooms or the exit.</p></li>
+        <li><h3>Follow the line</h3><p>See the way there with step-by-step directions, then leave a comment for the next visitor.</p></li>
+      </ol>
     </section>
   );
 }
@@ -156,30 +186,23 @@ function Home() {
         {status === "ready" && next && (
           <>
             <EventCard event={next} featured />
-            {others.length > 0 && <div className="event-grid">{others.slice(0, SHOWN - 1).map((event) => <EventCard key={event._id} event={event} />)}</div>}
+            {others.length > 0 && <EventGrid key={type} events={others.slice(0, SHOWN - 1)} />}
           </>
         )}
       </section>
 
       <Banners />
 
-      <section className="page">
-        <h2>On the day</h2>
-        <ol className="home-steps">
-          <li><h3>Scan the event’s QR code</h3><p>It opens the event on your phone. You can also find it by name.</p></li>
-          <li><h3>Say where you want to go</h3><p>Search the venue map for a stall, food, restrooms or the exit.</p></li>
-          <li><h3>Follow the line</h3><p>See the way there with step-by-step directions, then leave a comment for the next visitor.</p></li>
-        </ol>
-      </section>
+      <OnTheDay />
 
       {role !== "admin" && (
-        <section className="home-organize">
+        <section className="home-organize"><div className="home-organize-inner">
           <div>
             <h2>Running an event?</h2>
-            <p>Upload your floor plan, trace the stalls and walkways, and publish a map your visitors can follow.</p>
+            <p>Upload your floor plan, check the map WAHAP draws from it, and publish it for your visitors.</p>
           </div>
-          <Link className="btn" to={role === "organizer" ? "/organizer/create" : "/become-organizer"}>{role === "organizer" ? "Create an event" : "Become an organizer"}</Link>
-        </section>
+          <Link className="btn is-primary" to={role === "organizer" ? "/organizer/create" : "/become-organizer"}>{role === "organizer" ? "Create an event" : "Become an organizer"}</Link>
+        </div></section>
       )}
     </main>
   );

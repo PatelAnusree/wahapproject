@@ -1,5 +1,6 @@
 const connect = require("./connect");
 const seedDB = require("./seed");
+const { refreshSampleImages } = require("./refreshSampleImages");
 const fs = require("fs");
 const path = require("path");
 
@@ -23,6 +24,7 @@ const connectDB = async () => {
     await connect(mongoURI);
     console.log("✅ MongoDB Connected");
     await seedDB();
+    await refreshSampleImages().catch((error) => console.warn("Sample pictures were not updated:", error.message));
   } catch (error) {
     console.error("❌ DB connection failed:", error.message);
     process.exit(1);
